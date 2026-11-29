@@ -508,30 +508,53 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 .rail__role { color: var(--ink-2); font-size: 15px; }
 .rail__tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
-/* ------------------------------------------------------------------ the paper plane ride */
-.ride-start { display: none; }
-html.js .ride-start { display: inline-flex; }
-.ride-start svg { width: 16px; height: 16px; }
-@media (prefers-reduced-motion: reduce) { html.js .ride-start { display: none; } }
-.ride { position: fixed; inset: 0; z-index: 96; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
-.ride__hud { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--panel-shadow); font: 600 14px var(--mono); cursor: auto; }
-.ride__score b { color: var(--amber-text); font-variant-numeric: tabular-nums; }
-.ride__hint { min-width: 0; color: var(--ink-2); font-weight: 500; font-size: 12px; }
-.ride__exit { margin-left: auto; min-height: 44px; }
-.ride__plane { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.ride__plane svg { display: block; width: 64px; max-width: none; height: 64px; margin: -32px 0 0 -32px; overflow: visible; rotate: 225deg; filter: var(--drop); }
-.ride__plane path { fill: var(--panel); stroke: var(--amber); stroke-width: 2; stroke-linejoin: round; }
-.ride__plane .cp__flap { fill: var(--cyan); }
-.ride__shot { position: absolute; left: -3px; top: -7px; width: 6px; height: 14px; border-radius: 3px; background: var(--amber); }
-.ride__debris { position: fixed; margin: 0 !important; pointer-events: none; white-space: pre; }
-.ride-gone { opacity: 0 !important; visibility: hidden !important; }
-.ride-hit { animation: ride-shake 0.25s ease; }
-@keyframes ride-shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
-::highlight(ride-gone) { color: transparent; text-decoration-color: transparent; }
-.ride.is-landed { display: grid; place-items: center; padding: 16px; background: color-mix(in oklab, var(--bg) 70%, transparent); cursor: auto; }
-.ride.is-landed .ride__plane, .ride.is-landed .ride__shot, .ride.is-landed .ride__hud { display: none; }
-.ride__end { display: grid; gap: 16px; max-width: 520px; }
-.is-riding .cursor { display: none !important; }
+/* ------------------------------------------------------------------ bug attack */
+.game-start { display: none; }
+html.js .game-start { display: inline-flex; }
+.game-start svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { html.js .game-start { display: none; } }
+.game { position: fixed; inset: 0; z-index: 96; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: crosshair; }
+.game__hud { position: absolute; z-index: 3; top: calc(8px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; align-items: center; gap: 16px; padding: 6px 6px 6px 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--panel-shadow); font: 600 14px var(--mono); cursor: auto; }
+.game__hud b { color: var(--amber-text); font-variant-numeric: tabular-nums; }
+.game__health { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.game__health > i { flex: 1; max-width: 220px; height: 8px; overflow: hidden; border-radius: 99px; background: var(--carbon); }
+.game__health > i > i { display: block; width: 100%; height: 100%; background: var(--green); transition: width 0.2s; }
+.game__exit { min-height: 44px; }
+.game__banner { position: absolute; z-index: 2; top: 45%; left: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 20px; border-radius: var(--r); background: var(--amber); color: var(--amber-ink); font: 700 18px/1.4 var(--mono); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.game__banner.is-on { opacity: 1; }
+.bug { position: absolute; left: 0; top: 0; z-index: 1; display: block; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: crosshair; touch-action: none; }
+.bug svg { display: block; width: 100%; max-width: none; height: 100%; overflow: visible; filter: var(--drop); pointer-events: none; }
+.bug__legs path, .bug__feelers { fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; }
+.bug__legs { transform-origin: 32px 36px; animation: bug-step 0.22s linear infinite alternate; }
+.bug__legs--b { animation-direction: alternate-reverse; }
+.bug__body { fill: var(--rose); stroke: var(--ink); stroke-width: 2; }
+.bug__head { fill: var(--ink); }
+.bug__seam { stroke: var(--ink); stroke-width: 2; }
+.bug__eye { fill: var(--amber); }
+.bug--big .bug__body { fill: var(--cyan); }
+.bug--boss .bug__body { fill: #a855f7; stroke: var(--amber); stroke-width: 3; }
+.bug--boss { z-index: 2; }
+.bug.is-eating svg { animation: bug-chew 0.18s linear infinite alternate; }
+.bug.is-hurt { filter: brightness(1.9); transition: filter 0.1s; animation: bug-hurt 0.18s ease; }
+.bug__life { position: absolute; left: 15%; right: 15%; bottom: -6px; height: 6px; overflow: hidden; border-radius: 99px; background: var(--carbon); pointer-events: none; }
+.bug__life i { display: block; width: 100%; height: 100%; background: var(--amber); }
+.game__splat { position: absolute; z-index: 2; translate: -50% -50%; color: var(--amber-text); font: 800 20px var(--mono); pointer-events: none; animation: game-splat 0.7s ease-out forwards; }
+@keyframes bug-step { from { rotate: -7deg; } to { rotate: 7deg; } }
+@keyframes bug-chew { to { scale: 0.9; } }
+@keyframes bug-hurt { 50% { scale: 1.2; } }
+@keyframes game-splat { from { opacity: 1; scale: 0.6; } to { opacity: 0; scale: 1.5; translate: -50% -140%; } }
+.game-gone { opacity: 0 !important; visibility: hidden !important; }
+.game-bitten { animation: game-bitten 0.2s ease; }
+@keyframes game-bitten { 25% { translate: -4px 1px; } 75% { translate: 4px -1px; } }
+::highlight(game-gone) { color: transparent; text-decoration-color: transparent; -webkit-text-stroke-color: transparent; }
+.game.is-over { display: grid; place-items: center; padding: 16px; background: color-mix(in oklab, var(--bg) 70%, transparent); cursor: auto; }
+.game.is-over .game__hud, .game.is-over .game__banner, .game.is-over .game__splat { display: none; }
+.game__end { display: grid; gap: 16px; max-width: 520px; }
+.is-playing .cursor { display: none !important; }
+/* the site's own custom cursor hides the pointer; the game needs it back */
+.has-cursor.is-playing .game, .has-cursor.is-playing .bug { cursor: crosshair; }
+.has-cursor.is-playing .game :is(a, .btn) { cursor: pointer; }
+@media (max-width: 520px) { .game__hud { gap: 10px; font-size: 12.5px; } }
 
 /* ------------------------------------------------------------------ tools page */
 .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }

@@ -118,10 +118,10 @@ function Hero(handle: Handle<{ frame: Frame }>) {
                   See the projects
                 </a>
               ) : null}
-              <button type="button" class="btn btn--ghost ride-start" data-ride-start="" data-cursor="link">
-                Ride the paper plane
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21.5 2.5 14.6 21.5l-4.4-7.7L2.5 9.4z" />
+              <button type="button" class="btn btn--ghost game-start" data-game-start="" data-cursor="link">
+                Fight the bugs
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM12 11v8M8 11 4 8M16 11l4-3M8 14H3M16 14h5M8 17l-4 3M16 17l4 3M10 5 8 2M14 5l2-3" />
                 </svg>
               </button>
             </div>
