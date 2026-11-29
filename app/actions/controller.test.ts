@@ -218,12 +218,6 @@ describe('public pages', () => {
     }
   })
 
-  it('offers the bug game on the home page only', async () => {
-    await resetStore(seedCopy())
-    assert.match(await (await get('/')).text(), /data-game-start/)
-    assert.doesNotMatch(await (await get('/about')).text(), /data-game-start/)
-  })
-
   it('shows the Tools page and its nav link once a tool is listed', async () => {
     await resetStore(seedCopy())
     assert.doesNotMatch(await (await get('/')).text(), /href="\/tools"/)

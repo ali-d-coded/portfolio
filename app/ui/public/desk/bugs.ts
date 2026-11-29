@@ -1,32 +1,38 @@
+import { BOSS, BUG } from './bug-art.ts'
+
 /**
- * Bug attack. Bugs crawl in from the edges of the screen and eat the page, letter by letter and card by card,
- * and the visitor squashes them. One wave per section of the home page, with two bosses. Nothing in the page is
- * rewritten: eaten cards get a class and eaten letters are painted transparent with a custom highlight, so
- * ending the game puts everything back.
+ * Bug attack. Bugs creep out from behind buttons, cards and letters, or in from the edges, and eat whatever is
+ * on screen while the visitor squashes them. Five waves, each further down the page, with two bosses. Nothing in
+ * the page is rewritten: eaten things get a class and eaten letters are painted transparent with a custom
+ * highlight, so ending the game puts everything back.
  */
 
 type Kind = 'small' | 'big' | 'boss'
 
-const KINDS: Record<Kind, { hits: number; size: number; speed: number; bite: number; points: number; name: string }> = {
-  small: { hits: 1, size: 56, speed: 95, bite: 0.5, points: 10, name: 'Bug' },
-  big: { hits: 3, size: 84, speed: 65, bite: 0.35, points: 30, name: 'Big bug' },
-  boss: { hits: 14, size: 148, speed: 42, bite: 0.12, points: 250, name: 'Boss bug' },
+/** `bite` is the seconds between mouthfuls and `mouth` how many letters go in each. */
+const KINDS: Record<Kind, { hits: number; size: number; speed: number; bite: number; mouth: number; points: number; name: string }> = {
+  small: { hits: 1, size: 56, speed: 210, bite: 0.11, mouth: 1, points: 10, name: 'Bug' },
+  big: { hits: 3, size: 84, speed: 150, bite: 0.1, mouth: 3, points: 30, name: 'Big bug' },
+  boss: { hits: 14, size: 190, speed: 90, bite: 0.07, mouth: 6, points: 250, name: 'Boss bug' },
 }
 
-const SECTIONS = ['.hero', '#work', '#skills', '#experience', '#contact-footer']
+const WAVES = 5
 const BOSS_WAVES = [2, 4]
-const CARDS = '.panel, .shot, .photo, .live, .btn, .tile, .toy, img'
-const CARD_BITES = 6
-const LETTER_DAMAGE = 0.45
-const CARD_DAMAGE = 5
-
-const BUG = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="bug__legs bug__legs--a"><path d="M22 26 9 18M42 34 56 36M22 44 10 54"/></g><g class="bug__legs bug__legs--b"><path d="M42 26 55 18M22 34 8 36M42 44 54 54"/></g><path class="bug__feelers" d="M27 12 20 3M37 12 44 3"/><ellipse class="bug__body" cx="32" cy="37" rx="14" ry="18"/><circle class="bug__head" cx="32" cy="16" r="8"/><path class="bug__seam" d="M32 22V54"/><circle class="bug__eye" cx="28.5" cy="14" r="2"/><circle class="bug__eye" cx="35.5" cy="14" r="2"/></svg>`
+/** Everything besides letters that can be eaten: cards, buttons, symbols, pictures and the floating controls. */
+const THINGS =
+  'svg, img, .btn, .tile, .panel, .toy, .photo, .live, .facts, .term, .chips li, .navlink, .brand__mark, .toggle, .desk__tools, .ruler, .fmenu__btn, .totop, .led, .washi, .route__node'
+const THING_BITES = 3
+const THING_WEIGHT = 3
+/** How much of the site's health a wave is worth if every piece on screen is eaten. */
+const WAVE_DAMAGE = 60
+/** Room kept clear at the bottom of the screen for the score bar. */
+const BAR = 72
 
 interface Target {
   x: number
   y: number
   range?: Range
-  card?: Element
+  thing?: Element
   bites: number
   eaten: boolean
 }
@@ -34,6 +40,7 @@ interface Target {
 interface Bug {
   el: HTMLButtonElement
   kind: Kind
+  size: number
   hits: number
   x: number
   y: number
@@ -43,7 +50,8 @@ interface Bug {
 
 let playing = false
 
-export function startGame(opener: HTMLElement): void {
+/** `done` is called once the visitor has left the game. */
+export function startGame(done: () => void): void {
   if (playing) return
   playing = true
 
@@ -52,7 +60,7 @@ export function startGame(opener: HTMLElement): void {
   layer.className = 'game'
   layer.setAttribute('role', 'application')
   layer.setAttribute('aria-label', 'Bug attack. Tap the bugs to squash them. Press Escape to leave.')
-  layer.innerHTML = `<div class="game__hud"><span>Score <b data-score>0</b></span><span class="game__health">Site <i><i data-health></i></i> <b data-percent>100%</b></span><button type="button" class="btn btn--ghost game__exit">Exit</button></div><p class="game__banner" aria-live="polite"></p>`
+  layer.innerHTML = `<div class="game__flash"></div><div class="game__hud"><span>Score <b data-score>0</b></span><span class="game__health">Site <i><i data-health></i></i> <b data-percent>100%</b></span><button type="button" class="btn btn--ghost game__exit">Exit</button></div><p class="game__banner" aria-live="polite"></p>`
   document.body.append(layer)
   root.classList.add('is-playing')
 
@@ -63,8 +71,13 @@ export function startGame(opener: HTMLElement): void {
   let gone = 'highlights' in CSS ? new Highlight() : null
   if (gone) CSS.highlights.set('game-gone', gone)
   let marked = new Set<Element>()
-  let sections = SECTIONS.map((s) => document.querySelector<HTMLElement>(s)).filter((s) => s !== null)
+  let sections = [...document.querySelectorAll<HTMLElement>('main > section, footer.foot')]
   let startedAt = window.scrollY
+  // Tallied for the end screen: pieces that were ever on screen, pieces eaten, and bugs squashed.
+  let seen = 0
+  let eaten = 0
+  let squashed = 0
+  let waveSize = 1
 
   let score = 0
   let health = 100
@@ -84,7 +97,7 @@ export function startGame(opener: HTMLElement): void {
     cancelAnimationFrame(frame)
     listeners.abort()
     layer.remove()
-    for (let card of marked) card.classList.remove('game-gone', 'game-bitten')
+    for (let thing of marked) thing.classList.remove('game-gone', 'game-bitten')
     if (gone) CSS.highlights.delete('game-gone')
     root.classList.remove('is-playing')
     playing = false
@@ -93,7 +106,7 @@ export function startGame(opener: HTMLElement): void {
   function leave() {
     end()
     window.scrollTo({ top: startedAt, behavior: 'instant' })
-    opener.focus({ preventScroll: true })
+    done()
   }
 
   function show() {
@@ -102,62 +115,86 @@ export function startGame(opener: HTMLElement): void {
     find('[data-health]').style.width = `${health}%`
   }
 
-  /** Everything on screen that a bug could eat: each visible letter, and each card or picture. */
-  function collect(section: HTMLElement): Target[] {
+  /** Everything on screen that a bug could eat: each visible letter and each thing. */
+  function collect(): Target[] {
     let found: Target[] = []
-    let visible = (box: DOMRect) => box.width > 0 && box.top > 70 && box.bottom < innerHeight && box.left >= 0 && box.right <= innerWidth
-    let add = (box: DOMRect, extra: Partial<Target>) =>
-      found.push({ x: box.left + box.width / 2, y: box.top + box.height / 2, bites: 0, eaten: false, ...extra })
-    let walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node && found.length < 1500; node = walker.nextNode()) {
-      if (!node.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    let visible = (box: DOMRect) =>
+      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom < innerHeight - BAR && box.left >= 0 && box.right <= innerWidth
+    let edible = (element: Element) =>
+      !element.closest('.game, .bug, dialog, .cursor, .curtain, .opening, .skip-link, .game-gone') &&
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    let add = (x: number, y: number, extra: Partial<Target>) => found.push({ x, y, bites: 0, eaten: false, ...extra })
+    let walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node && found.length < 2000; node = walker.nextNode()) {
+      let parent = node.parentElement
+      if (!parent || !node.textContent!.trim() || !edible(parent)) continue
+      let around = parent.getBoundingClientRect()
+      if (around.bottom < 0 || around.top > innerHeight) continue
       for (let match of node.textContent!.matchAll(/\S/g)) {
         let range = document.createRange()
         range.setStart(node, match.index)
         range.setEnd(node, match.index + 1)
         let box = range.getBoundingClientRect()
-        if (visible(box)) add(box, { range })
+        if (visible(box)) add(box.left + box.width / 2, box.top + box.height / 2, { range })
       }
     }
-    for (let card of section.querySelectorAll(CARDS)) {
-      if (marked.has(card)) continue
-      let box = card.getBoundingClientRect()
-      // A card only needs its middle on screen.
+    for (let thing of document.querySelectorAll(THINGS)) {
+      if (!edible(thing)) continue
+      let box = thing.getBoundingClientRect()
+      // A big card only needs its middle on screen.
       let y = box.top + box.height / 2
-      if (box.width > 0 && y > 70 && y < innerHeight) add(box, { card })
+      if (box.width > 0 && box.height > 0 && y > 0 && y < innerHeight - BAR) add(box.left + box.width / 2, y, { thing })
     }
     return found
   }
 
   function nextWave() {
     wave++
-    if (wave >= sections.length) return finish(true)
-    let section = sections[wave]!
-    let top = wave === 0 ? 0 : section.getBoundingClientRect().top + window.scrollY - 60
+    if (wave >= WAVES) return finish(true)
+    // The waves walk down the page; the last one is always its end.
+    let index = wave === WAVES - 1 ? sections.length - 1 : Math.round((wave / WAVES) * (sections.length - 1))
+    let section = sections[index]
+    let top = wave === 0 || !section ? window.scrollY : section.getBoundingClientRect().top + window.scrollY - 60
+    // On a short page the same view can come round again, so what was eaten is put back for the new wave.
+    for (let thing of marked) thing.classList.remove('game-gone', 'game-bitten')
+    marked.clear()
+    gone?.clear()
     window.scrollTo({ top, behavior: 'instant' })
-    queue = Array.from({ length: 6 + wave * 3 }, (_, i) => (wave > 0 && i % 4 === 3 ? 'big' : 'small'))
+    queue = Array.from({ length: 8 + wave * 3 }, (_, i) => (wave > 0 && i % 4 === 3 ? 'big' : 'small'))
     if (BOSS_WAVES.includes(wave)) queue.push('boss')
     targets = []
     // Time for the section's own entrance to finish before its letters are measured.
-    settle = 1.6
-    spawnIn = 0.2
-    banner.textContent = BOSS_WAVES.includes(wave) ? `Wave ${wave + 1}. A boss is coming` : `Wave ${wave + 1}. Squash the bugs`
+    settle = wave === 0 ? 0.9 : 1.4
+    spawnIn = 0.1
+    banner.textContent = wave === 0 ? 'You squashed one. Here come the rest!' : BOSS_WAVES.includes(wave) ? `Wave ${wave + 1}. A boss is coming` : `Wave ${wave + 1}`
     banner.classList.add('is-on')
   }
 
   function spawn(kind: Kind) {
     let spec = KINDS[kind]
+    let size = Math.round(spec.size * (innerWidth < 520 ? 0.82 : 1))
+    // Most creep out from behind something on the page; the rest, and every boss, march in from an edge.
+    let hiding = targets.filter((target) => !target.eaten)
+    let from = kind !== 'boss' && Math.random() < 0.75 ? hiding[Math.floor(Math.random() * hiding.length)] : undefined
     let side = Math.floor(Math.random() * 4)
-    let out = spec.size / 2
-    let x = side === 1 ? innerWidth + out : side === 3 ? -out : Math.random() * innerWidth
-    let y = side === 0 ? -out : side === 2 ? innerHeight + out : 70 + Math.random() * (innerHeight - 70)
+    let out = size / 2
+    let x = from?.x ?? (side === 1 ? innerWidth + out : side === 3 ? -out : Math.random() * innerWidth)
+    let y = from?.y ?? (side === 0 ? -out : side === 2 ? innerHeight + out : Math.random() * innerHeight)
     let el = document.createElement('button')
     el.type = 'button'
-    el.className = `bug bug--${kind}`
+    el.className = `bug bug--${kind}${from ? ' is-new' : ''}`
     el.setAttribute('aria-label', `${spec.name}, ${spec.hits} hits to squash`)
-    el.innerHTML = BUG + (spec.hits > 1 ? '<i class="bug__life"><i></i></i>' : '')
-    el.style.width = el.style.height = `${spec.size}px`
-    let bug: Bug = { el, kind, hits: spec.hits, x, y, target: null, chew: 0 }
+    el.innerHTML = (kind === 'boss' ? BOSS : BUG) + (spec.hits > 1 ? '<i class="bug__life"><i></i></i>' : '')
+    el.style.width = el.style.height = `${size}px`
+    el.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`
+    // Creeping out takes a moment, then the bug gets to work.
+    let bug: Bug = { el, kind, size, hits: spec.hits, x, y, target: null, chew: from ? -0.45 : 0 }
+    if (kind === 'boss') {
+      banner.textContent = 'The boss is here!'
+      banner.classList.add('is-on')
+      window.setTimeout(() => banner.classList.remove('is-on'), 1600)
+      layer.classList.add('is-boss')
+    }
     // pointerdown answers the instant a finger lands; a click with no pointer behind it is the keyboard.
     el.addEventListener('pointerdown', (event) => {
       event.preventDefault()
@@ -177,12 +214,14 @@ export function startGame(opener: HTMLElement): void {
     if (bug.hits > 0) {
       let life = bug.el.querySelector<HTMLElement>('.bug__life i')
       if (life) life.style.width = `${(bug.hits / spec.hits) * 100}%`
-      bug.el.classList.remove('is-hurt')
+      bug.el.classList.remove('is-new', 'is-hurt')
       void bug.el.offsetWidth // restart the flinch
       bug.el.classList.add('is-hurt')
       return
     }
     score += spec.points
+    squashed++
+    if (bug.kind === 'boss') layer.classList.remove('is-boss')
     show()
     bugs = bugs.filter((other) => other !== bug)
     let splat = document.createElement('span')
@@ -195,52 +234,70 @@ export function startGame(opener: HTMLElement): void {
     bug.el.remove()
   }
 
-  function bite(target: Target) {
+  function lose(target: Target) {
+    if (target.eaten) return
+    target.eaten = true
+    let weight = target.thing ? THING_WEIGHT : 1
+    eaten += weight
+    health = Math.max(0, health - (weight / waveSize) * WAVE_DAMAGE)
+  }
+
+  function bite(target: Target, mouth: number) {
     if (target.range) {
-      target.eaten = true
-      gone?.add(target.range)
-      health -= LETTER_DAMAGE
+      // A mouthful takes the letters that follow as well.
+      let from = targets.indexOf(target)
+      for (let next of targets.slice(from, from + mouth)) {
+        if (!next.range || next.eaten) continue
+        gone?.add(next.range)
+        lose(next)
+      }
     } else {
-      let card = target.card!
-      marked.add(card)
-      target.bites++
-      card.classList.remove('game-bitten')
-      void (card as HTMLElement).offsetWidth
-      card.classList.add('game-bitten')
-      if (target.bites >= CARD_BITES) {
-        target.eaten = true
-        card.classList.add('game-gone')
-        health -= CARD_DAMAGE
+      let thing = target.thing!
+      marked.add(thing)
+      target.bites += Math.ceil(mouth / 2)
+      thing.classList.remove('game-bitten')
+      void thing.getBoundingClientRect()
+      thing.classList.add('game-bitten')
+      if (target.bites >= THING_BITES) {
+        thing.classList.add('game-gone')
+        lose(target)
+        // Whatever sat on it has gone with it.
+        for (let other of targets) {
+          if (thing.contains(other.thing ?? other.range!.startContainer)) lose(other)
+        }
       }
     }
-    health = Math.max(0, health)
     show()
   }
 
-  /** The next thing this bug goes for: the neighbouring letter, so words are eaten through, or any other. */
-  function choose(previous: Target | null): Target | null {
-    if (previous?.range) {
-      let next = targets[targets.indexOf(previous) + 1]
+  /** The next thing this bug goes for: the neighbouring letter, so words are eaten through, or something near. */
+  function choose(bug: Bug): Target | null {
+    if (bug.target?.range) {
+      let next = targets[targets.indexOf(bug.target) + 1]
       if (next && !next.eaten && next.range) return next
     }
-    let left = targets.filter((target) => !target.eaten)
-    return left[Math.floor(Math.random() * left.length)] ?? null
+    let near = targets
+      .filter((target) => !target.eaten)
+      .map((target) => ({ target, far: Math.hypot(target.x - bug.x, target.y - bug.y) * (0.5 + Math.random()) }))
+      .sort((a, b) => a.far - b.far)
+    return near[0]?.target ?? null
   }
 
   function move(bug: Bug, dt: number) {
     let spec = KINDS[bug.kind]
-    if (!bug.target || bug.target.eaten) bug.target = choose(bug.target)
+    if (!bug.target || bug.target.eaten) bug.target = choose(bug)
     let goalX = bug.target?.x ?? innerWidth / 2
     let goalY = bug.target?.y ?? innerHeight / 2
     let dx = goalX - bug.x
     let dy = goalY - bug.y
     let distance = Math.hypot(dx, dy)
-    let eating = bug.target !== null && distance < spec.size * 0.2
-    if (eating) {
+    let eating = bug.target !== null && distance < bug.size * 0.25
+    if (bug.chew < 0) bug.chew = Math.min(0, bug.chew + dt)
+    else if (eating) {
       bug.chew += dt
       if (bug.chew >= spec.bite) {
         bug.chew = 0
-        bite(bug.target!)
+        bite(bug.target!, spec.mouth)
       }
     } else if (distance > 1) {
       // Small screens are crossed in fewer pixels, so bugs there walk a little slower.
@@ -248,9 +305,9 @@ export function startGame(opener: HTMLElement): void {
       bug.x += (dx / distance) * step
       bug.y += (dy / distance) * step
     }
-    bug.el.classList.toggle('is-eating', eating)
+    bug.el.classList.toggle('is-eating', eating && bug.chew >= 0)
     let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90
-    bug.el.style.transform = `translate(${bug.x - spec.size / 2}px, ${bug.y - spec.size / 2}px)`
+    bug.el.style.transform = `translate(${bug.x - bug.size / 2}px, ${bug.y - bug.size / 2}px)`
     bug.el.querySelector('svg')!.style.rotate = `${angle}deg`
   }
 
@@ -265,7 +322,9 @@ export function startGame(opener: HTMLElement): void {
     let mail = document.querySelector('a[href^="mailto:"]')?.getAttribute('href')
     let card = document.createElement('div')
     card.className = 'panel game__end'
-    card.innerHTML = `<h2>${won ? 'You saved the site' : 'The bugs ate the site'}</h2><p>Score <b>${score}</b>. Your best is <b>${best}</b>.</p><div class="btns">${
+    let saved = Math.max(0, seen - eaten)
+    let prevented = seen > 0 ? Math.round((saved / seen) * 100) : 100
+    card.innerHTML = `<h2>${won ? 'You saved the site' : 'The bugs ate the site'}</h2><dl class="game__stats"><div><dt>Total score</dt><dd>${score}</dd></div><div><dt>Damage prevented</dt><dd>${prevented}%</dd></div><div><dt>Bugs squashed</dt><dd>${squashed}</dd></div></dl><p>You protected ${saved} of ${seen} pieces of the page. Your best score is ${best}.</p><div class="btns">${
       mail ? '<a class="btn btn--primary" data-end="mail">Tell me what you\'re building</a>' : ''
     }<button type="button" class="btn btn--ghost" data-end="again">Play again</button><button type="button" class="btn btn--ghost" data-end="back">Back to the site</button></div>`
     if (mail) card.querySelector('a')!.setAttribute('href', mail)
@@ -275,7 +334,8 @@ export function startGame(opener: HTMLElement): void {
       if (choice === 'back') return leave()
       // The mail link carries on to the page's own listener, which opens the message form.
       end()
-      if (choice === 'again') startGame(opener)
+      if (choice === 'again') startGame(done)
+      else done()
     })
     for (let bug of bugs) bug.el.remove()
     layer.classList.add('is-over')
@@ -291,14 +351,17 @@ export function startGame(opener: HTMLElement): void {
     if (settle > 0) {
       settle -= dt
       if (settle <= 0) {
-        targets = collect(sections[wave]!)
+        targets = collect()
+        let size = targets.reduce((sum, target) => sum + (target.thing ? THING_WEIGHT : 1), 0)
+        seen += size
+        waveSize = Math.max(60, size)
         banner.classList.remove('is-on')
       }
     } else {
       spawnIn -= dt
       if (queue.length > 0 && spawnIn <= 0) {
         spawn(queue.shift()!)
-        spawnIn = Math.max(0.45, 1.1 - wave * 0.15)
+        spawnIn = Math.max(0.28, 0.7 - wave * 0.1)
       }
       for (let bug of bugs) move(bug, dt)
       if (health <= 0) return finish(false)

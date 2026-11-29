@@ -12,6 +12,7 @@ import { initSmooth } from './smooth.ts'
 import { initDraggableToggle, initMenu, initScrollTop } from './chrome.ts'
 import { initDotGrid } from './dotgrid.ts'
 import { playIntro } from './intro.ts'
+import { initLurker } from './lurker.ts'
 import { initMailbox } from './mailbox.ts'
 import { initTheme } from './theme.ts'
 import { dropToys, initToys } from './toys.ts'
@@ -74,19 +75,8 @@ function start() {
   }
   initRail()
   initScrollEffects()
-  initGameButton()
+  initLurker()
   void enter(intro)
-}
-
-/** The game is only downloaded when somebody asks to play. */
-function initGameButton() {
-  let button = document.querySelector<HTMLButtonElement>('[data-game-start]')
-  button?.addEventListener('click', () => {
-    import('./bugs.ts').then(
-      (game) => game.startGame(button),
-      (error) => console.error('The game could not load', error),
-    )
-  })
 }
 
 function initTransitionsFor(reduced: boolean) {
