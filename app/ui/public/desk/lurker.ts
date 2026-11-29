@@ -100,7 +100,7 @@ export function initLurker(): void {
       sound.sfx.squish()
       let yes = await dialog.confirmDialog({
         title: 'You squashed a bug!',
-        text: 'More are on the way, and they want to eat this site. Do you want to play? The game has sound.',
+        text: 'More are on the way, and they want to eat this site. Do you want to play?',
         yes: "OK, let's play",
         no: 'Not now',
         onYes: sound.unlockSound,
