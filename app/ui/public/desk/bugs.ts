@@ -4,9 +4,10 @@ import { confirmDialog } from './confirm.ts'
 
 /**
  * Bug attack. Bugs creep out from behind buttons, cards and letters, or in from the edges, and eat whatever is
- * on screen while the visitor squashes them. Five waves, each further down the page, with two bosses. Nothing in
- * the page is rewritten: eaten things get a class and eaten letters are painted transparent with a custom
- * highlight, so ending the game puts everything back.
+ * on screen while the visitor squashes them. When a screenful is gone they move further down, and when a whole
+ * page is gone they teleport to the next one. Killing all five waves wins; losing the last page loses. Nothing
+ * in the page is rewritten: eaten things get a class, eaten letters are painted transparent with a custom
+ * highlight, and another page's content only stands in for this one's, so ending the game puts it all back.
  */
 
 type Kind = 'small' | 'big' | 'boss'
@@ -24,9 +25,6 @@ const BOSS_WAVES = [2, 4]
 const THINGS =
   'svg, img, .btn, .tile, .panel, .toy, .photo, .live, .facts, .term, .chips li, .navlink, .brand__mark, .toggle, .desk__tools, .ruler, .fmenu__btn, .totop, .led, .washi, .route__node'
 const THING_BITES = 3
-const THING_WEIGHT = 3
-/** How much of the site's health a wave is worth if every piece on screen is eaten. */
-const WAVE_DAMAGE = 60
 
 interface Target {
   x: number
@@ -46,6 +44,8 @@ interface Bug {
   y: number
   target: Target | null
   chew: number
+  /** Between teleports: out of sight until the next screen is measured. */
+  away?: boolean
 }
 
 let playing = false
@@ -71,13 +71,25 @@ export function startGame(done: () => void): void {
   let gone = 'highlights' in CSS ? new Highlight() : null
   if (gone) CSS.highlights.set('game-gone', gone)
   let marked = new Set<Element>()
-  let sections = [...document.querySelectorAll<HTMLElement>('main > section, footer.foot')]
+  let eatenLetters = new WeakMap<Node, Set<number>>()
   let startedAt = window.scrollY
-  // Tallied for the end screen: pieces that were ever on screen, pieces eaten, and bugs squashed.
-  let seen = 0
+  // Tallied for the end screen.
   let eaten = 0
   let squashed = 0
-  let waveSize = 1
+
+  // The pages the bugs will work through: this one first, then the others the menu links to.
+  let links = [...document.querySelectorAll<HTMLAnchorElement>('.bar__nav a')]
+    .map((link) => ({ path: link.getAttribute('href') ?? '', name: link.textContent!.trim() }))
+    .filter((link) => link.path.startsWith('/') && !link.path.includes('#'))
+  let others = [{ path: '/', name: 'Home' }, ...links]
+  let pages = [{ path: location.pathname, name: 'this page' }, ...others.filter((page) => page.path !== location.pathname)]
+  let page = 0
+  let view = 0
+  let views = 1
+  let travelling = false
+  // Other pages are shown by standing their content in for this page's, which is kept to be put back.
+  let original = document.querySelector('main')!
+  let shown = original
 
   let score = 0
   let health = 100
@@ -101,6 +113,7 @@ export function startGame(done: () => void): void {
     layer.remove()
     for (let thing of marked) thing.classList.remove('game-gone', 'game-bitten')
     if (gone) CSS.highlights.delete('game-gone')
+    if (shown !== original) shown.replaceWith(original)
     root.classList.remove('is-playing')
     playing = false
   }
@@ -132,7 +145,20 @@ export function startGame(done: () => void): void {
     music.resume()
   }
 
+  /** The room above the score bar: what is under the bar is out of sight, so out of reach. */
+  function floor(): number {
+    return innerHeight - find('.game__hud').offsetHeight - 12
+  }
+
+  /** How much of the whole site is left, counting finished pages, finished screens and this screen's bites. */
+  function remaining(): number {
+    let here = targets.length > 0 ? targets.filter((target) => target.eaten).length / targets.length : 0
+    let done = page >= pages.length ? 1 : (page + Math.min(1, (view + here) / views)) / pages.length
+    return Math.max(0, 100 * (1 - done))
+  }
+
   function show() {
+    health = remaining()
     find('[data-score]').textContent = String(score)
     find('[data-percent]').textContent = `${Math.ceil(health)}%`
     find('[data-health]').style.width = `${health}%`
@@ -141,10 +167,9 @@ export function startGame(done: () => void): void {
   /** Everything on screen that a bug could eat: each visible letter and each thing. */
   function collect(): Target[] {
     let found: Target[] = []
-    // Whatever lies under the score bar is out of sight, so out of reach.
-    let floor = innerHeight - find('.game__hud').offsetHeight - 12
+    let low = floor()
     let visible = (box: DOMRect) =>
-      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom < floor && box.left >= 0 && box.right <= innerWidth
+      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom < low && box.left >= 0 && box.right <= innerWidth
     let edible = (element: Element) =>
       !element.closest('.game, .bug, dialog, .cursor, .curtain, .opening, .skip-link, .game-gone') &&
       element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
@@ -156,6 +181,7 @@ export function startGame(done: () => void): void {
       let around = parent.getBoundingClientRect()
       if (around.bottom < 0 || around.top > innerHeight) continue
       for (let match of node.textContent!.matchAll(/\S/g)) {
+        if (eatenLetters.get(node)?.has(match.index)) continue
         let range = document.createRange()
         range.setStart(node, match.index)
         range.setEnd(node, match.index + 1)
@@ -168,32 +194,98 @@ export function startGame(done: () => void): void {
       let box = thing.getBoundingClientRect()
       // A big card only needs its middle on screen.
       let y = box.top + box.height / 2
-      if (box.width > 0 && box.height > 0 && y > 0 && y < floor) add(box.left + box.width / 2, y, { thing })
+      if (box.width > 0 && box.height > 0 && y > 0 && y < low) add(box.left + box.width / 2, y, { thing })
     }
     return found
+  }
+
+  function announce(text: string) {
+    banner.textContent = text
+    banner.classList.add('is-on')
   }
 
   function nextWave() {
     wave++
     if (wave >= WAVES) return finish(true)
-    // The waves walk down the page; the last one is always its end.
-    let index = wave === WAVES - 1 ? sections.length - 1 : Math.round((wave / WAVES) * (sections.length - 1))
-    let section = sections[index]
-    let top = wave === 0 || !section ? window.scrollY : section.getBoundingClientRect().top + window.scrollY - 60
-    // On a short page the same view can come round again, so what was eaten is put back for the new wave.
-    for (let thing of marked) thing.classList.remove('game-gone', 'game-bitten')
-    marked.clear()
-    gone?.clear()
-    window.scrollTo({ top, behavior: 'instant' })
     queue = Array.from({ length: 8 + wave * 3 }, (_, i) => (wave > 0 && i % 4 === 3 ? 'big' : 'small'))
-    if (BOSS_WAVES.includes(wave)) queue.push('boss')
+    if (BOSS_WAVES.includes(wave)) {
+      // In the last wave the boss leads the charge, so it cannot be missed.
+      queue.splice(wave === WAVES - 1 ? 2 : queue.length, 0, 'boss')
+    }
+    spawnIn = 0.6
+    announce(
+      wave === 0
+        ? 'You squashed one. Here come the rest!'
+        : wave === WAVES - 1
+          ? 'Final wave. The boss is coming!'
+          : BOSS_WAVES.includes(wave)
+            ? `Wave ${wave + 1}. A boss is coming`
+            : `Wave ${wave + 1}`,
+    )
+    if (wave > 0) {
+      sfx.wave()
+      window.setTimeout(() => settle <= 0 && !travelling && banner.classList.remove('is-on'), 1600)
+    }
+  }
+
+  /** Moves the camera to the current screenful and gives it a moment to settle before it is measured. */
+  function showView() {
+    let step = Math.max(200, floor() - 80)
+    let most = Math.max(0, root.scrollHeight - innerHeight)
+    views = 1 + Math.ceil(most / step)
+    window.scrollTo({ top: Math.min(view * step, most), behavior: 'instant' })
     targets = []
-    // Time for the section's own entrance to finish before its letters are measured.
-    settle = wave === 0 ? 0.9 : 1.4
-    spawnIn = 0.1
-    banner.textContent = wave === 0 ? 'You squashed one. Here come the rest!' : BOSS_WAVES.includes(wave) ? `Wave ${wave + 1}. A boss is coming` : `Wave ${wave + 1}`
-    banner.classList.add('is-on')
-    if (wave > 0) sfx.wave()
+    for (let bug of bugs) {
+      bug.away = true
+      bug.target = null
+      bug.el.classList.add('is-away')
+    }
+    settle = 1.1
+  }
+
+  /** This screenful is gone: further down the page, or on to the next page. */
+  function moveOn() {
+    view++
+    if (view < views) {
+      targets = []
+      announce('All eaten here. The bugs move on!')
+      sfx.teleport()
+      showView()
+    } else void teleport()
+  }
+
+  async function teleport() {
+    travelling = true
+    targets = []
+    page++
+    view = 0
+    views = 1
+    show()
+    let next = pages[page]
+    if (!next) return finish(false)
+    for (let bug of bugs) {
+      bug.away = true
+      bug.el.classList.add('is-away')
+    }
+    announce(`Nothing left! The bugs teleport to ${next.name}`)
+    sfx.teleport()
+    try {
+      let response = await fetch(next.path, { signal: listeners.signal })
+      if (!response.ok) throw new Error(`${next.path} answered ${response.status}`)
+      let main = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main')
+      if (!main) throw new Error(`${next.path} has no main content`)
+      if (!playing || over) return
+      let arrived = document.importNode(main, true)
+      shown.replaceWith(arrived)
+      shown = arrived
+    } catch (error) {
+      if (!playing || over) return
+      // A page that will not load is passed over.
+      console.error('The bugs could not reach a page', error)
+      return void teleport()
+    }
+    travelling = false
+    showView()
   }
 
   function spawn(kind: Kind) {
@@ -270,9 +362,12 @@ export function startGame(done: () => void): void {
   function lose(target: Target) {
     if (target.eaten) return
     target.eaten = true
-    let weight = target.thing ? THING_WEIGHT : 1
-    eaten += weight
-    health = Math.max(0, health - (weight / waveSize) * WAVE_DAMAGE)
+    eaten++
+    if (target.range) {
+      let node = target.range.startContainer
+      let letters = eatenLetters.get(node) ?? new Set<number>()
+      eatenLetters.set(node, letters.add(target.range.startOffset))
+    }
   }
 
   function bite(target: Target, mouth: number) {
@@ -317,6 +412,7 @@ export function startGame(done: () => void): void {
   }
 
   function move(bug: Bug, dt: number) {
+    if (bug.away) return
     let spec = KINDS[bug.kind]
     if (!bug.target || bug.target.eaten) bug.target = choose(bug)
     let goalX = bug.target?.x ?? innerWidth / 2
@@ -359,9 +455,9 @@ export function startGame(done: () => void): void {
     let mail = document.querySelector('a[href^="mailto:"]')?.getAttribute('href')
     let card = document.createElement('div')
     card.className = 'panel game__end'
-    let saved = Math.max(0, seen - eaten)
-    let prevented = seen > 0 ? Math.round((saved / seen) * 100) : 100
-    card.innerHTML = `<h2>${won ? 'You saved the site' : 'The bugs ate the site'}</h2><dl class="game__stats"><div><dt>Total score</dt><dd>${score}</dd></div><div><dt>Damage prevented</dt><dd>${prevented}%</dd></div><div><dt>Bugs squashed</dt><dd>${squashed}</dd></div></dl><p>You protected ${saved} of ${seen} pieces of the page. Your best score is ${best}.</p><div class="btns">${
+    let prevented = won ? Math.floor(remaining()) : 0
+    let lost = Math.min(page, pages.length)
+    card.innerHTML = `<h2>${won ? 'You saved the site' : 'The bugs ate the site'}</h2><dl class="game__stats"><div><dt>Total score</dt><dd>${score}</dd></div><div><dt>Damage prevented</dt><dd>${prevented}%</dd></div><div><dt>Bugs squashed</dt><dd>${squashed}</dd></div></dl><p>The bugs ate ${eaten} pieces and finished off ${lost} of ${pages.length} pages. Your best score is ${best}.</p><div class="btns">${
       mail ? '<a class="btn btn--primary" data-end="mail">Tell me what you\'re building</a>' : ''
     }<button type="button" class="btn btn--ghost" data-end="again">Play again</button><button type="button" class="btn btn--ghost" data-end="back">Back to the site</button></div>`
     if (mail) card.querySelector('a')!.setAttribute('href', mail)
@@ -389,14 +485,25 @@ export function startGame(done: () => void): void {
       return
     }
 
-    if (settle > 0) {
+    if (travelling) {
+      // Waiting for the next page.
+    } else if (settle > 0) {
       settle -= dt
       if (settle <= 0) {
         targets = collect()
-        let size = targets.reduce((sum, target) => sum + (target.thing ? THING_WEIGHT : 1), 0)
-        seen += size
-        waveSize = Math.max(60, size)
         banner.classList.remove('is-on')
+        if (targets.length === 0) moveOn()
+        else {
+          // The bugs that came along burst out of the new screen.
+          for (let bug of bugs.filter((item) => item.away)) {
+            let spot = targets[Math.floor(Math.random() * targets.length)]!
+            Object.assign(bug, { x: spot.x, y: spot.y, away: false, chew: -0.45 })
+            bug.el.style.transform = `translate(${bug.x - bug.size / 2}px, ${bug.y - bug.size / 2}px)`
+            bug.el.classList.remove('is-away')
+            bug.el.classList.add('is-new')
+          }
+          show()
+        }
       }
     } else {
       spawnIn -= dt
@@ -405,8 +512,8 @@ export function startGame(done: () => void): void {
         spawnIn = Math.max(0.28, 0.7 - wave * 0.1)
       }
       for (let bug of bugs) move(bug, dt)
-      if (health <= 0) return finish(false)
       if (queue.length === 0 && bugs.length === 0) nextWave()
+      else if (targets.every((target) => target.eaten)) moveOn()
     }
     if (!over) frame = requestAnimationFrame(tick)
   }
@@ -454,5 +561,6 @@ export function startGame(done: () => void): void {
   exit.focus({ preventScroll: true })
   music.start()
   nextWave()
+  showView()
   frame = requestAnimationFrame(tick)
 }

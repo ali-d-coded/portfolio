@@ -567,6 +567,7 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 /* growing out of whatever it was hiding behind; the drawing scales, so the button's position is untouched */
 .bug.is-new svg { animation: bug-emerge 0.55s ease-out; }
 .bug.is-hurt { filter: brightness(1.9); }
+.bug.is-away { opacity: 0; pointer-events: none; }
 .bug.is-hurt svg { animation: bug-hurt 0.18s ease; }
 .bug--stray { position: fixed; z-index: 60; cursor: pointer; }
 .bug--stray.is-leaving svg { opacity: 0; scale: 0.2; transition: opacity 0.45s, scale 0.45s; }

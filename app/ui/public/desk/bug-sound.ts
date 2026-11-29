@@ -96,6 +96,10 @@ export const sfx = {
     tone(117, 41, 1.1, 0.35, 'sawtooth')
     noise(0.9, 0.3, 500)
   },
+  teleport() {
+    tone(120, 1400, 0.45, 0.2, 'sawtooth')
+    tone(180, 1900, 0.45, 0.12, 'square', 0.06)
+  },
   wave() {
     for (let [i, note] of [330, 440, 660].entries()) tone(note, note, 0.12, 0.16, 'square', i * 0.09)
   },
