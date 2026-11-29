@@ -515,7 +515,22 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 .game__health { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
 .game__health > i { flex: 1; max-width: 220px; height: 8px; overflow: hidden; border-radius: 99px; background: var(--carbon); }
 .game__health > i > i { display: block; width: 100%; height: 100%; background: var(--green); transition: width 0.2s; }
-.game__exit { min-height: 44px; }
+.game__exit, .game__sound { min-height: 44px; }
+.game__sound { padding-inline: 12px; font-size: 12px; }
+.confirm { max-width: min(420px, calc(100vw - 32px)); margin: auto; color: var(--ink); }
+.confirm::backdrop { background: color-mix(in oklab, var(--bg) 75%, transparent); }
+.confirm h2 { font-size: 24px; }
+.confirm p { margin: 12px 0 20px; color: var(--ink-2); line-height: 1.6; }
+.has-cursor .confirm, .has-cursor .confirm * { cursor: auto; }
+.has-cursor .confirm button { cursor: pointer; }
+/* stray bugs: what they chew twitches, a bitten letter disappears for a moment, and one asks to be squashed */
+.stray-nibbled { animation: game-bitten 0.2s ease 2; }
+::highlight(stray-bite) { color: transparent; text-decoration-color: transparent; -webkit-text-stroke-color: transparent; }
+.bug--stray:hover svg, .bug--stray:focus-visible svg { scale: 1.25; }
+.bug--stray.is-calling::after { content: "squish me!"; position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: 4px 8px; border-radius: var(--r); background: var(--amber); color: var(--amber-ink); font: 700 12px/1.3 var(--mono); white-space: nowrap; pointer-events: none; animation: bug-call 0.5s ease-in-out infinite alternate; }
+.bug--stray.is-squashed svg { scale: 1.3 0.35; opacity: 0.8; animation: none; }
+.bug--stray.is-squashed::after { content: none; }
+@keyframes bug-call { to { translate: -50% -5px; } }
 .game__banner { position: absolute; z-index: 2; top: 45%; left: 50%; translate: -50% -50%; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 20px; border-radius: var(--r); background: var(--amber); color: var(--amber-ink); font: 700 18px/1.4 var(--mono); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .game__banner.is-on { opacity: 1; }
 .bug { position: absolute; left: 0; top: 0; z-index: 1; display: block; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: crosshair; touch-action: none; }
@@ -578,7 +593,12 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 /* the site's own custom cursor hides the pointer; the game needs it back */
 .has-cursor.is-playing .game, .has-cursor.is-playing .bug { cursor: crosshair; }
 .has-cursor.is-playing .game :is(a, .btn) { cursor: pointer; }
-@media (max-width: 520px) { .game__hud { gap: 10px; font-size: 12.5px; } }
+@media (max-width: 520px) {
+  .game__hud { flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; font-size: 12.5px; }
+  .game__hud > span:first-child { margin-right: auto; }
+  .game__health { flex: 1 1 100%; order: -1; }
+  .game__health > i { max-width: none; }
+}
 
 /* ------------------------------------------------------------------ tools page */
 .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }

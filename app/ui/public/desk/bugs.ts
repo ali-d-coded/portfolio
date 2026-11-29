@@ -1,4 +1,6 @@
 import { BOSS, BUG } from './bug-art.ts'
+import { isMuted, music, setMuted, sfx } from './bug-sound.ts'
+import { confirmDialog } from './confirm.ts'
 
 /**
  * Bug attack. Bugs creep out from behind buttons, cards and letters, or in from the edges, and eat whatever is
@@ -25,8 +27,6 @@ const THING_BITES = 3
 const THING_WEIGHT = 3
 /** How much of the site's health a wave is worth if every piece on screen is eaten. */
 const WAVE_DAMAGE = 60
-/** Room kept clear at the bottom of the screen for the score bar. */
-const BAR = 72
 
 interface Target {
   x: number
@@ -60,7 +60,7 @@ export function startGame(done: () => void): void {
   layer.className = 'game'
   layer.setAttribute('role', 'application')
   layer.setAttribute('aria-label', 'Bug attack. Tap the bugs to squash them. Press Escape to leave.')
-  layer.innerHTML = `<div class="game__flash"></div><div class="game__hud"><span>Score <b data-score>0</b></span><span class="game__health">Site <i><i data-health></i></i> <b data-percent>100%</b></span><button type="button" class="btn btn--ghost game__exit">Exit</button></div><p class="game__banner" aria-live="polite"></p>`
+  layer.innerHTML = `<div class="game__flash"></div><div class="game__hud"><span>Score <b data-score>0</b></span><span class="game__health">Site <i><i data-health></i></i> <b data-percent>100%</b></span><button type="button" class="btn btn--ghost game__sound"></button><button type="button" class="btn btn--ghost game__exit">Exit</button></div><p class="game__banner" aria-live="polite"></p>`
   document.body.append(layer)
   root.classList.add('is-playing')
 
@@ -90,10 +90,12 @@ export function startGame(done: () => void): void {
   let last = performance.now()
   let frame = 0
   let over = false
+  let paused = false
   let listeners = new AbortController()
   let on = { signal: listeners.signal }
 
   function end() {
+    music.stop()
     cancelAnimationFrame(frame)
     listeners.abort()
     layer.remove()
@@ -109,6 +111,27 @@ export function startGame(done: () => void): void {
     done()
   }
 
+  /** Leaving mid-game is asked about first, with the game and its sound held still meanwhile. */
+  async function askToLeave() {
+    if (paused) return
+    if (over) return leave()
+    paused = true
+    music.pause()
+    let yes = await confirmDialog({
+      title: 'Leave the game?',
+      text: 'Your score will be lost, and the bugs will stop eating.',
+      yes: 'OK, leave',
+      no: 'Keep playing',
+    })
+    if (!playing) return
+    if (yes) {
+      music.resume()
+      return leave()
+    }
+    paused = false
+    music.resume()
+  }
+
   function show() {
     find('[data-score]').textContent = String(score)
     find('[data-percent]').textContent = `${Math.ceil(health)}%`
@@ -118,8 +141,10 @@ export function startGame(done: () => void): void {
   /** Everything on screen that a bug could eat: each visible letter and each thing. */
   function collect(): Target[] {
     let found: Target[] = []
+    // Whatever lies under the score bar is out of sight, so out of reach.
+    let floor = innerHeight - find('.game__hud').offsetHeight - 12
     let visible = (box: DOMRect) =>
-      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom < innerHeight - BAR && box.left >= 0 && box.right <= innerWidth
+      box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom < floor && box.left >= 0 && box.right <= innerWidth
     let edible = (element: Element) =>
       !element.closest('.game, .bug, dialog, .cursor, .curtain, .opening, .skip-link, .game-gone') &&
       element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
@@ -143,7 +168,7 @@ export function startGame(done: () => void): void {
       let box = thing.getBoundingClientRect()
       // A big card only needs its middle on screen.
       let y = box.top + box.height / 2
-      if (box.width > 0 && box.height > 0 && y > 0 && y < innerHeight - BAR) add(box.left + box.width / 2, y, { thing })
+      if (box.width > 0 && box.height > 0 && y > 0 && y < floor) add(box.left + box.width / 2, y, { thing })
     }
     return found
   }
@@ -168,6 +193,7 @@ export function startGame(done: () => void): void {
     spawnIn = 0.1
     banner.textContent = wave === 0 ? 'You squashed one. Here come the rest!' : BOSS_WAVES.includes(wave) ? `Wave ${wave + 1}. A boss is coming` : `Wave ${wave + 1}`
     banner.classList.add('is-on')
+    if (wave > 0) sfx.wave()
   }
 
   function spawn(kind: Kind) {
@@ -194,6 +220,8 @@ export function startGame(done: () => void): void {
       banner.classList.add('is-on')
       window.setTimeout(() => banner.classList.remove('is-on'), 1600)
       layer.classList.add('is-boss')
+      sfx.roar()
+      music.boss(true)
     }
     // pointerdown answers the instant a finger lands; a click with no pointer behind it is the keyboard.
     el.addEventListener('pointerdown', (event) => {
@@ -212,6 +240,7 @@ export function startGame(done: () => void): void {
     bug.hits--
     let spec = KINDS[bug.kind]
     if (bug.hits > 0) {
+      sfx.hurt()
       let life = bug.el.querySelector<HTMLElement>('.bug__life i')
       if (life) life.style.width = `${(bug.hits / spec.hits) * 100}%`
       bug.el.classList.remove('is-new', 'is-hurt')
@@ -219,9 +248,13 @@ export function startGame(done: () => void): void {
       bug.el.classList.add('is-hurt')
       return
     }
+    sfx.squish()
     score += spec.points
     squashed++
-    if (bug.kind === 'boss') layer.classList.remove('is-boss')
+    if (bug.kind === 'boss') {
+      layer.classList.remove('is-boss')
+      music.boss(false)
+    }
     show()
     bugs = bugs.filter((other) => other !== bug)
     let splat = document.createElement('span')
@@ -298,6 +331,7 @@ export function startGame(done: () => void): void {
       if (bug.chew >= spec.bite) {
         bug.chew = 0
         bite(bug.target!, spec.mouth)
+        sfx.munch()
       }
     } else if (distance > 1) {
       // Small screens are crossed in fewer pixels, so bugs there walk a little slower.
@@ -314,6 +348,9 @@ export function startGame(done: () => void): void {
   function finish(won: boolean) {
     over = true
     cancelAnimationFrame(frame)
+    music.stop()
+    if (won) sfx.win()
+    else sfx.lose()
     let best = score
     try {
       best = Math.max(score, Number(localStorage.getItem('bugs-best')) || 0)
@@ -347,6 +384,10 @@ export function startGame(done: () => void): void {
     // Capped, so coming back to a hidden tab does not let the bugs leap ahead.
     let dt = Math.min(0.05, (now - last) / 1000)
     last = now
+    if (paused) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
 
     if (settle > 0) {
       settle -= dt
@@ -370,7 +411,19 @@ export function startGame(done: () => void): void {
     if (!over) frame = requestAnimationFrame(tick)
   }
 
-  exit.addEventListener('click', leave)
+  exit.addEventListener('click', () => void askToLeave())
+  let sound = find<HTMLButtonElement>('.game__sound')
+  let label = () => {
+    sound.textContent = isMuted() ? 'Sound off' : 'Sound on'
+    sound.setAttribute('aria-pressed', String(!isMuted()))
+  }
+  sound.addEventListener('click', () => {
+    setMuted(!isMuted())
+    label()
+  })
+  label()
+  // A hidden tab holds the music; the bugs already stand still there.
+  document.addEventListener('visibilitychange', () => (document.hidden ? music.pause() : paused || music.resume()), on)
   // The game decides where the page is: the wheel and a finger must not move it.
   let block = (event: Event) => {
     event.preventDefault()
@@ -381,7 +434,12 @@ export function startGame(done: () => void): void {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') return leave()
+      // The question about leaving looks after its own keys.
+      if (document.querySelector('dialog[open]')) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        return void askToLeave()
+      }
       // Tab stays inside the game.
       if (event.key === 'Tab') {
         let stops = [...layer.querySelectorAll<HTMLElement>('button, a[href]')]
@@ -394,6 +452,7 @@ export function startGame(done: () => void): void {
   )
 
   exit.focus({ preventScroll: true })
+  music.start()
   nextWave()
   frame = requestAnimationFrame(tick)
 }
