@@ -273,7 +273,7 @@ describe('admin', () => {
     assert.doesNotMatch(csp, /script-src|unsafe-inline|unsafe-eval/)
     assert.equal(page.headers.get('x-frame-options'), 'DENY')
     assert.equal(page.headers.get('cache-control'), 'no-store')
-    assert.equal(page.headers.get('referrer-policy'), 'no-referrer')
+    assert.equal(page.headers.get('referrer-policy'), 'same-origin')
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
     assert.doesNotMatch(await page.text(), /<script/)
 

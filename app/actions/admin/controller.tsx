@@ -57,7 +57,8 @@ function protect(response: Response, request: Request): Response {
   headers.set('X-Robots-Tag', 'noindex, nofollow')
   headers.set('X-Frame-Options', 'DENY')
   headers.set('X-Content-Type-Options', 'nosniff')
-  headers.set('Referrer-Policy', 'no-referrer')
+  // Not `no-referrer`: that makes browsers post forms with `Origin: null`, which the same-origin check refuses.
+  headers.set('Referrer-Policy', 'same-origin')
   headers.set('Content-Security-Policy', ADMIN_CSP)
   headers.set('Cross-Origin-Opener-Policy', 'same-origin')
   headers.set('Cross-Origin-Resource-Policy', 'same-origin')
