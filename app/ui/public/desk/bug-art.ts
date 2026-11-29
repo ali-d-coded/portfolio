@@ -2,6 +2,19 @@
 
 export const BUG = `<svg viewBox="0 0 64 64" aria-hidden="true"><g class="bug__legs bug__legs--a"><path d="M22 26 9 18M42 34 56 36M22 44 10 54"/></g><g class="bug__legs bug__legs--b"><path d="M42 26 55 18M22 34 8 36M42 44 54 54"/></g><path class="bug__feelers" d="M27 12 20 3M37 12 44 3"/><ellipse class="bug__body" cx="32" cy="37" rx="14" ry="18"/><circle class="bug__head" cx="32" cy="16" r="8"/><path class="bug__seam" d="M32 22V54"/><circle class="bug__eye" cx="28.5" cy="14" r="2"/><circle class="bug__eye" cx="35.5" cy="14" r="2"/></svg>`
 
+/** The visitor's side: a developer in headphones and a hoodie, behind a laptop. */
+export const DEV = `<svg class="gamedev__art" viewBox="0 0 64 64" aria-hidden="true">
+<path class="dev__hoodie" d="M10 62c0-16 8-24 22-24s22 8 22 24Z"/>
+<circle class="dev__face" cx="32" cy="24" r="14"/>
+<path class="dev__hair" d="M18 23C16 6 40 3 46 15c2 3 1 6 0 8-6-1-10-4-12-8-3 5-9 8-16 8Z"/>
+<path class="dev__band" d="M16 25C14 2 50 2 48 25"/>
+<rect class="dev__cup" x="12" y="21" width="7" height="12" rx="3"/><rect class="dev__cup" x="45" y="21" width="7" height="12" rx="3"/>
+<path class="dev__glasses" d="M22 25h8v5h-8zM34 25h8v5h-8zM30 26.5h4"/>
+<path class="dev__smile" d="M28 33q4 3 8 0"/>
+<rect class="dev__laptop" x="17" y="44" width="30" height="18" rx="2"/>
+<path class="dev__code" d="m28 49-4 4 4 4M36 49l4 4-4 4"/>
+</svg>`
+
 /** The boss: jointed claw legs, a spiked shell, snapping mandibles, a skull on its back and burning eyes. */
 export const BOSS = `<svg viewBox="0 0 100 100" aria-hidden="true">
 <g class="bug__legs bug__legs--a"><path d="M32 40 14 34 6 16 2 20M68 56 88 58 96 74 99 69M32 68 16 76 14 96 9 93"/></g>

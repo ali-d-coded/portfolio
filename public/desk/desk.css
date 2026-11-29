@@ -509,7 +509,35 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 .rail__tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 /* ------------------------------------------------------------------ bug attack */
-.game { position: fixed; inset: 0; z-index: 96; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: crosshair; }
+.game { position: fixed; inset: 0; z-index: 96; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: none; }
+.game .bug, .game__zap, .game__pickup, .gamedev { pointer-events: none; }
+/* the developer: placed by its middle, ringed by how far it can strike */
+.gamedev { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; }
+.gamedev::before { content: ""; position: absolute; left: calc(-1 * var(--reach, 90px)); top: calc(-1 * var(--reach, 90px)); width: calc(2 * var(--reach, 90px)); height: calc(2 * var(--reach, 90px)); border: 2px dashed color-mix(in oklab, var(--green) 60%, transparent); border-radius: 50%; }
+.gamedev__art { position: absolute; left: -32px; top: -34px; width: 64px; max-width: none; height: 64px; overflow: visible; filter: var(--drop); }
+.gamedev.is-walking .gamedev__art { animation: gamedev-walk 0.18s ease-in-out infinite alternate; }
+.gamedev.is-hurt .gamedev__art { filter: drop-shadow(0 0 10px #ff1744) brightness(1.4); }
+.gamedev.is-rapid::before { border-color: var(--amber); }
+.gamedev.is-shielded::after { content: ""; position: absolute; left: -44px; top: -46px; width: 88px; height: 88px; border: 3px solid var(--cyan); border-radius: 50%; background: color-mix(in oklab, var(--cyan) 22%, transparent); }
+.bug__life.gamedev__life { left: -28px; right: auto; bottom: auto; top: 34px; width: 56px; height: 8px; border: 1px solid var(--ink); }
+.bug__life.gamedev__life i { background: var(--green); transition: width 0.15s; }
+.gamedev__buff { position: absolute; top: 46px; left: 0; translate: -50% 0; color: var(--amber-text); font: 700 12px/1.3 var(--mono); white-space: nowrap; text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg); }
+.gamedev.is-low .bug__life.gamedev__life i { background: #ff1744; }
+.dev__hoodie { fill: var(--green); stroke: var(--ink); stroke-width: 2; }
+.dev__face { fill: #e0a878; stroke: var(--ink); stroke-width: 2; }
+.dev__hair, .dev__cup { fill: #1d1a22; stroke: var(--ink); stroke-width: 1; }
+.dev__band, .dev__glasses, .dev__smile { fill: none; stroke: #1d1a22; stroke-width: 2.5; stroke-linecap: round; }
+.dev__glasses, .dev__smile { stroke-width: 1.6; }
+.dev__laptop { fill: #1d1a22; stroke: var(--ink); stroke-width: 2; }
+.dev__code { fill: none; stroke: var(--amber); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.game__zap { position: absolute; z-index: 2; height: 4px; margin-top: -2px; transform-origin: 0 50%; border-radius: 99px; background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: game-zap 0.16s ease-out forwards; }
+.game__pickup { position: absolute; z-index: 2; translate: -50% -50%; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 99px; background: var(--amber); color: var(--amber-ink); font: 700 12px/1.3 var(--mono); white-space: nowrap; box-shadow: 0 0 14px var(--amber); animation: game-bob 0.5s ease-in-out infinite alternate; }
+.game__pickup--heal { background: var(--green); box-shadow: 0 0 14px var(--green); }
+.game__pickup--shield { background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+.game__pickup.is-fading { opacity: 0.55; }
+@keyframes game-bob { to { translate: -50% calc(-50% - 5px); } }
+@keyframes gamedev-walk { from { rotate: -6deg; } to { rotate: 6deg; } }
+@keyframes game-zap { from { opacity: 1; } to { opacity: 0; } }
 .game__hud { position: absolute; z-index: 3; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; display: flex; align-items: center; gap: 16px; padding: 6px 6px 6px 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--panel-shadow); font: 600 14px var(--mono); cursor: auto; }
 .game__hud b { color: var(--amber-text); font-variant-numeric: tabular-nums; }
 .game__health { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
@@ -566,7 +594,7 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 .bug.is-eating svg { animation: bug-chew 0.09s linear infinite alternate; }
 /* growing out of whatever it was hiding behind; the drawing scales, so the button's position is untouched */
 .bug.is-new svg { animation: bug-emerge 0.55s ease-out; }
-.bug.is-hurt { filter: brightness(1.9); }
+.bug.is-hurt { animation: bug-flash 0.18s ease; }
 .bug.is-away { opacity: 0; pointer-events: none; }
 .bug.is-hurt svg { animation: bug-hurt 0.18s ease; }
 .bug--stray { position: fixed; z-index: 60; cursor: pointer; }
@@ -578,6 +606,7 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 .game__splat { position: absolute; z-index: 2; translate: -50% -50%; color: var(--amber-text); font: 800 20px var(--mono); pointer-events: none; animation: game-splat 0.7s ease-out forwards; }
 @keyframes bug-step { from { rotate: -7deg; } to { rotate: 7deg; } }
 @keyframes bug-chew { to { scale: 0.9; } }
+@keyframes bug-flash { 50% { filter: brightness(1.9); } }
 @keyframes bug-hurt { 50% { scale: 1.2; } }
 @keyframes game-splat { from { opacity: 1; scale: 0.6; } to { opacity: 0; scale: 1.5; translate: -50% -140%; } }
 .game-gone { opacity: 0 !important; visibility: hidden !important; }
@@ -585,14 +614,15 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 @keyframes game-bitten { 25% { translate: -4px 1px; } 75% { translate: 4px -1px; } }
 ::highlight(game-gone) { color: transparent; text-decoration-color: transparent; -webkit-text-stroke-color: transparent; }
 .game.is-over { display: grid; place-items: center; padding: 16px; background: color-mix(in oklab, var(--bg) 70%, transparent); cursor: auto; }
-.game.is-over .game__hud, .game.is-over .game__banner, .game.is-over .game__splat { display: none; }
+.game.is-over :is(.game__hud, .game__banner, .game__splat, .game__zap, .game__pickup, .gamedev) { display: none; }
 .game__end { display: grid; gap: 16px; max-width: 520px; }
 .game__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .game__stats dt { color: var(--ink-3); font: 500 12px/1.4 var(--mono); }
 .game__stats dd { margin: 4px 0 0; color: var(--amber-text); font: 700 26px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
 .is-playing .cursor { display: none !important; }
 /* the site's own custom cursor hides the pointer; the game needs it back */
-.has-cursor.is-playing .game, .has-cursor.is-playing .bug { cursor: crosshair; }
+.has-cursor.is-playing .game { cursor: none; }
+.has-cursor.is-playing .game :is(.game__hud, .game__end), .has-cursor.is-playing .game.is-over { cursor: auto; }
 .has-cursor.is-playing .game :is(a, .btn) { cursor: pointer; }
 @media (max-width: 520px) {
   .game__hud { flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; font-size: 12.5px; }

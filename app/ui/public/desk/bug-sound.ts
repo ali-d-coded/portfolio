@@ -12,6 +12,8 @@ let beat = 0
 let nextAt = 0
 let boss = false
 let lastMunch = 0
+let lastZap = 0
+let lastOuch = 0
 let muted = false
 try {
   muted = localStorage.getItem(MUTE_KEY) === '1'
@@ -80,9 +82,23 @@ export const sfx = {
     noise(0.16, 0.5, 1800)
     tone(420, 70, 0.14, 0.2, 'sawtooth')
   },
-  hurt() {
-    tone(190, 90, 0.09, 0.22)
-    noise(0.06, 0.25, 900)
+  /** The developer attacking. It fires many times a second, so it is kept short and sparse. */
+  zap() {
+    let now = performance.now()
+    if (now - lastZap < 140) return
+    lastZap = now
+    tone(1500, 380, 0.07, 0.08)
+  },
+  /** The developer being bitten. */
+  ouch() {
+    let now = performance.now()
+    if (now - lastOuch < 350) return
+    lastOuch = now
+    tone(190, 90, 0.12, 0.24)
+    noise(0.07, 0.25, 900)
+  },
+  pickup() {
+    for (let [i, note] of [660, 990, 1320].entries()) tone(note, note, 0.09, 0.18, 'triangle', i * 0.06)
   },
   /** Many bugs chew at once, so the munching is kept sparse. */
   munch() {
