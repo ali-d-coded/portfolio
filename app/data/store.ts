@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import type { ContentSnapshot, Experience, Media, Project, Site, SkillGroup } from './content.ts'
+import type { ContentSnapshot, Experience, Media, Project, Resource, Site, SkillGroup } from './content.ts'
 
 export { SlugTakenError, StoreNotEmptyError } from './errors.ts'
 
@@ -25,6 +25,11 @@ export interface ContentStore {
   saveSkillGroup(group: SkillGroup): Promise<void>
   deleteSkillGroup(id: string): Promise<void>
   reorderSkillGroups(ids: string[]): Promise<void>
+  listResources(): Promise<Resource[]>
+  getResource(id: string): Promise<Resource | null>
+  saveResource(resource: Resource): Promise<void>
+  deleteResource(id: string): Promise<void>
+  reorderResources(ids: string[]): Promise<void>
   listMedia(): Promise<Media[]>
   getMedia(id: string): Promise<Media | null>
   saveMedia(media: Media): Promise<void>

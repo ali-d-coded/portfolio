@@ -149,15 +149,16 @@ export default createController(routes.admin, {
   middleware: [guard, formData({ maxFileSize: UPLOAD_LIMIT, maxFiles: 10, maxParts: MAX_FIELDS + 10, maxTotalSize: UPLOAD_LIMIT * 8 })],
   actions: {
     async home(context) {
-      let [projects, experience, skills] = await Promise.all([
+      let [projects, experience, skills, tools] = await Promise.all([
         store.listProjects(),
         store.listExperience(),
         store.listSkillGroups(),
+        store.listResources(),
       ])
       let persistent = !process.env.RENDER || process.env.CONTENT_PERSISTENT === '1'
       return context.render(
         <OverviewPage
-          counts={{ projects: projects.length, experience: experience.length, skills: skills.length }}
+          counts={{ projects: projects.length, experience: experience.length, skills: skills.length, tools: tools.length }}
           drafts={projects.filter((project) => !project.published).length}
           persistent={persistent}
         />,

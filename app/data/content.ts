@@ -121,11 +121,23 @@ export interface Media {
   createdAt: string
 }
 
+/** A website the owner uses, listed on the Tools page. */
+export interface Resource {
+  id: string
+  name: string
+  url: string
+  category: string
+  note: string
+  position: number
+}
+
 export interface ContentSnapshot {
   version: 1
   site: Site | null
   projects: Project[]
   experience: Experience[]
   skillGroups: SkillGroup[]
+  /** Absent in backups made before the Tools page. */
+  resources?: Resource[]
   media: Media[]
 }

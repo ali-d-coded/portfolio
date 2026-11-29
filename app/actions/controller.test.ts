@@ -4,6 +4,7 @@ import { describe, it } from 'remix/test'
 import type { ContentSnapshot, Project } from '../data/content.ts'
 import { seedSnapshot } from '../data/seed.ts'
 import { resetStore } from '../data/test-helpers.ts'
+import { store } from '../data/store.ts'
 import { router } from '../router.ts'
 import { routes } from '../routes.ts'
 
@@ -214,6 +215,17 @@ describe('public pages', () => {
     ]) {
       assert.ok(html.includes(`href="${href}"`), `${name} link`)
       assert.ok(html.includes(`/assets/icons/${icon}.svg`), `${name} icon`)
+    }
+  })
+
+  it('shows the Tools page and its nav link once a tool is listed', async () => {
+    await resetStore(seedCopy())
+    assert.doesNotMatch(await (await get('/')).text(), /href="\/tools"/)
+    await store.saveResource({ id: 'r1', name: 'MDN', url: 'https://developer.mozilla.org', category: 'Docs', note: 'Web reference.', position: 0 })
+
+    let html = await (await get('/tools')).text()
+    for (let expected of ['MDN', 'Docs', 'Web reference.', 'href="https://developer.mozilla.org"', 'href="/tools"']) {
+      assert.ok(html.includes(expected), expected)
     }
   })
 

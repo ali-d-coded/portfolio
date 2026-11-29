@@ -6,6 +6,7 @@ export const routes = route({
   work: { index: '/work', show: '/work/:slug' },
   about: '/about',
   contact: '/contact',
+  tools: '/tools',
   media: get('/media/:id'),
   mail: post('/api/mail'),
   admin: {

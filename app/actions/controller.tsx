@@ -10,6 +10,7 @@ import { loadFrame } from '../ui/layout.tsx'
 import { AboutPage } from './about-page.tsx'
 import { ContactPage } from './contact-page.tsx'
 import { HomePage } from './home-page.tsx'
+import { ToolsPage } from './tools-page.tsx'
 
 export default createController(routes, {
   actions: {
@@ -35,6 +36,10 @@ export default createController(routes, {
     },
     async contact(context) {
       return context.render(<ContactPage frame={await loadFrame(store)} />)
+    },
+    async tools(context) {
+      let [frame, resources] = await Promise.all([loadFrame(store), store.listResources()])
+      return context.render(<ToolsPage frame={frame} resources={resources} />)
     },
     /** The contact form's send: a visitor's message, mailed to the site owner. */
     async mail(context) {

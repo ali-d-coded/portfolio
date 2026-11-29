@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { Experience, Project, SkillGroup } from '../data/content.ts'
+import type { Experience, Project, Resource, SkillGroup } from '../data/content.ts'
 import { SlugTakenError } from '../data/errors.ts'
 import type { ContentStore } from '../data/store.ts'
 import {
@@ -23,9 +23,9 @@ import {
   slugify,
 } from './parse.ts'
 
-export type Kind = 'projects' | 'experience' | 'skills'
+export type Kind = 'projects' | 'experience' | 'skills' | 'tools'
 
-export const KINDS: Kind[] = ['projects', 'experience', 'skills']
+export const KINDS: Kind[] = ['projects', 'experience', 'skills', 'tools']
 
 export function isKind(value: string): value is Kind {
   return (KINDS as string[]).includes(value)
@@ -295,4 +295,51 @@ const skills: Collection = {
   reorder: (store, ids) => store.reorderSkillGroups(ids),
 }
 
-export const collections: Record<Kind, Collection> = { projects, experience, skills }
+const tools: Collection = {
+  label: 'Tools',
+  singular: 'tool',
+  fields: [
+    { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'url', label: 'Link', type: 'url', required: true },
+    { name: 'category', label: 'Category', type: 'text', hint: 'Tools with the same category are listed together, such as Docs or Design.' },
+    { name: 'note', label: 'What you use it for', type: 'text', hint: 'Optional. One line.' },
+  ],
+  blank: {},
+  async rows(store) {
+    return (await store.listResources()).map((item) => ({
+      id: item.id,
+      title: item.name,
+      detail: [item.category, item.url].filter(Boolean).join(' · '),
+      draft: false,
+    }))
+  },
+  async values(store, id) {
+    let item = await store.getResource(id)
+    return item ? { name: item.name, url: item.url, category: item.category, note: item.note } : null
+  },
+  async save(store, id, values) {
+    let errors: Record<string, string> = {}
+    let line = (key: string, max: number) => (values[key] ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+    let name = line('name', 80)
+    let url = (values.url ?? '').trim()
+    if (!name) errors.name = 'A name is needed.'
+    if (!isSafeUrl(url)) errors.url = 'Use a full link starting with https://'
+    if (Object.keys(errors).length > 0) return { ok: false, errors }
+
+    let existing = id ? await store.getResource(id) : null
+    let item: Resource = {
+      id: existing?.id ?? randomUUID(),
+      name,
+      url,
+      category: line('category', 60),
+      note: line('note', 200),
+      position: existing?.position ?? (await store.listResources()).length,
+    }
+    await store.saveResource(item)
+    return { ok: true, item: { id: item.id } }
+  },
+  remove: (store, id) => store.deleteResource(id),
+  reorder: (store, ids) => store.reorderResources(ids),
+}
+
+export const collections: Record<Kind, Collection> = { projects, experience, skills, tools }

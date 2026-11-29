@@ -7,7 +7,7 @@ import { routes } from '../routes.ts'
 import { ThemeToggle } from './doodles.tsx'
 import { firstName } from './format.ts'
 
-export type PageType = 'home' | 'work' | 'project' | 'about' | 'contact' | 'not-found'
+export type PageType = 'home' | 'work' | 'project' | 'about' | 'tools' | 'contact' | 'not-found'
 
 /** What the nav and the footer read on every public page. */
 export interface Frame {
@@ -15,17 +15,19 @@ export interface Frame {
   /** Published projects, in order. */
   projects: Project[]
   hasSkills: boolean
+  hasTools: boolean
   experience: Experience[]
 }
 
 export async function loadFrame(store: ContentStore): Promise<Frame> {
-  let [site, projects, skillGroups, experience] = await Promise.all([
+  let [site, projects, skillGroups, experience, resources] = await Promise.all([
     store.getSite(),
     store.listProjects({ publishedOnly: true }),
     store.listSkillGroups(),
     store.listExperience(),
+    store.listResources(),
   ])
-  return { site, projects, hasSkills: skillGroups.length > 0, experience }
+  return { site, projects, hasSkills: skillGroups.length > 0, hasTools: resources.length > 0, experience }
 }
 
 export interface LayoutProps {
@@ -41,6 +43,7 @@ const PAGE_LABEL: Record<PageType, string> = {
   work: 'Work',
   project: 'Project',
   about: 'About',
+  tools: 'Tools',
   contact: 'Contact',
   'not-found': 'Not found',
 }
@@ -185,6 +188,7 @@ function navItems(frame: Frame, pageType: PageType): NavItem[] {
   }
   if (frame.hasSkills) items.push({ label: 'Skills', href: `${routes.home.href()}#skills`, current: false })
   items.push({ label: 'About', href: routes.about.href(), current: pageType === 'about' })
+  if (frame.hasTools) items.push({ label: 'Tools', href: routes.tools.href(), current: pageType === 'tools' })
   items.push({ label: 'Contact', href: routes.contact.href(), current: pageType === 'contact' })
   return items
 }
@@ -321,6 +325,13 @@ function Footer(handle: Handle<{ frame: Frame }>) {
                     About
                   </a>
                 </li>
+                {frame.hasTools ? (
+                  <li>
+                    <a href={routes.tools.href()} data-cursor="link">
+                      Tools
+                    </a>
+                  </li>
+                ) : null}
                 <li>
                   <a href={routes.contact.href()} data-cursor="link">
                     Contact

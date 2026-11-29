@@ -73,6 +73,7 @@ export function makeSnapshot(): ContentSnapshot {
     projects: [makeProject('p1', { position: 0 }), makeProject('p2', { position: 1 })],
     experience: [makeExperience('e1', 0), makeExperience('e2', 1)],
     skillGroups: [makeSkillGroup('g1', 0), makeSkillGroup('g2', 1)],
+    resources: [{ id: 'r1', name: 'MDN', url: 'https://developer.mozilla.org', category: 'Docs', note: 'Web reference.', position: 0 }],
     media: [
       {
         id: 'm1',

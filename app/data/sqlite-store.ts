@@ -4,7 +4,7 @@ import type { Database } from 'remix/data-table'
 import { loadMigrations } from 'remix/data-table/migrations/node'
 import { createSqliteDatabase } from 'remix/data-table/sqlite'
 
-import type { Experience, Media, Project, Site, SkillGroup } from './content.ts'
+import type { Experience, Media, Project, Resource, Site, SkillGroup } from './content.ts'
 import { SlugTakenError, StoreNotEmptyError } from './errors.ts'
 import type { ContentStore } from './store.ts'
 
@@ -28,13 +28,18 @@ let skillGroupsTable = table({
   name: 'skill_groups',
   columns: { id: c.text(), position: c.integer(), data: c.text() },
 })
+let resourcesTable = table({
+  name: 'resources',
+  columns: { id: c.text(), position: c.integer(), data: c.text() },
+})
 let mediaTable = table({
   name: 'media',
   columns: { id: c.text(), created_at: c.text(), data: c.text() },
 })
 
-let tableNames = ['site', 'projects', 'experience', 'skill_groups', 'media']
-type OrderedTable = typeof projectsTable | typeof experienceTable | typeof skillGroupsTable
+let tableNames = ['site', 'projects', 'experience', 'skill_groups', 'resources', 'media']
+type ListTable = typeof experienceTable | typeof skillGroupsTable | typeof resourcesTable
+type OrderedTable = typeof projectsTable | ListTable
 
 let migrationsDirectory = fileURLToPath(new URL('../../db/migrations/', import.meta.url))
 
@@ -104,7 +109,7 @@ export async function createSqliteContentStore(options: {
 
   async function writeOrdered(
     tx: Database,
-    t: typeof experienceTable | typeof skillGroupsTable,
+    t: ListTable,
     entry: { id: string; position: number },
   ) {
     let row = { position: entry.position, data: JSON.stringify(entry) }
@@ -134,7 +139,7 @@ export async function createSqliteContentStore(options: {
     return parseAll<Project>(rows)
   }
 
-  async function listOrdered<T>(t: typeof experienceTable | typeof skillGroupsTable): Promise<T[]> {
+  async function listOrdered<T>(t: ListTable): Promise<T[]> {
     let rows = await db.query(t).orderBy('position', 'asc').orderBy('id', 'asc').all()
     return parseAll<T>(rows)
   }
@@ -199,6 +204,17 @@ export async function createSqliteContentStore(options: {
       await db.delete(skillGroupsTable, id)
     },
     reorderSkillGroups: (ids) => reorder(skillGroupsTable, ids),
+    listResources: () => listOrdered<Resource>(resourcesTable),
+    async getResource(id) {
+      return parse<Resource>(await db.find(resourcesTable, id))
+    },
+    async saveResource(resource) {
+      await db.transaction((tx) => writeOrdered(tx, resourcesTable, resource))
+    },
+    async deleteResource(id) {
+      await db.delete(resourcesTable, id)
+    },
+    reorderResources: (ids) => reorder(resourcesTable, ids),
     listMedia,
     async getMedia(id) {
       return parse<Media>(await db.find(mediaTable, id))
@@ -216,6 +232,7 @@ export async function createSqliteContentStore(options: {
         projects: await listProjects(),
         experience: await self.listExperience(),
         skillGroups: await self.listSkillGroups(),
+        resources: await self.listResources(),
         media: await listMedia(),
       }
     },
@@ -228,6 +245,7 @@ export async function createSqliteContentStore(options: {
         for (let p of snapshot.projects) await writeProject(tx, p)
         for (let e of snapshot.experience) await writeOrdered(tx, experienceTable, e)
         for (let g of snapshot.skillGroups) await writeOrdered(tx, skillGroupsTable, g)
+        for (let r of snapshot.resources ?? []) await writeOrdered(tx, resourcesTable, r)
         for (let m of snapshot.media) await writeMedia(tx, m)
       })
     },

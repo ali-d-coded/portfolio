@@ -155,7 +155,8 @@ export function initMenu(reduced: boolean): void {
   let trigger = button
 
   // The links sit on a quarter circle around the button: from straight up round to straight left.
-  let reach = items.length > 4 ? 164 : 126
+  // Wider arcs as links are added, so the 58px bubbles never overlap.
+  let reach = Math.max(126, (items.length - 1) * 40)
   let spots = items.map((_, index) => {
     let angle = items.length === 1 ? 135 : 90 + (index / (items.length - 1)) * 90
     let radians = (angle * Math.PI) / 180
