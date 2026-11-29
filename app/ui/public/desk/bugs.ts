@@ -14,19 +14,25 @@ type Kind = 'small' | 'big' | 'boss'
 
 /** `bite` is the seconds between mouthfuls and `mouth` how many letters go in each. */
 const KINDS: Record<Kind, { hits: number; size: number; speed: number; bite: number; mouth: number; points: number; name: string }> = {
-  small: { hits: 1, size: 56, speed: 210, bite: 0.11, mouth: 1, points: 10, name: 'Bug' },
-  big: { hits: 3, size: 84, speed: 150, bite: 0.1, mouth: 3, points: 30, name: 'Big bug' },
-  boss: { hits: 14, size: 190, speed: 90, bite: 0.07, mouth: 6, points: 250, name: 'Boss bug' },
+  small: { hits: 2, size: 56, speed: 225, bite: 0.1, mouth: 1, points: 20, name: 'Bug' },
+  big: { hits: 4, size: 84, speed: 165, bite: 0.09, mouth: 3, points: 50, name: 'Big bug' },
+  boss: { hits: 20, size: 190, speed: 100, bite: 0.06, mouth: 6, points: 400, name: 'Boss bug' },
 }
 
-/** Each wave: how many bugs, every how-manyth is a big blue one (0 for none), and its bosses. */
+/**
+ * Each wave: how many bugs, every how-manyth is a big blue one (0 for none), its bosses, and its rage, which
+ * speeds up how fast they arrive, walk and bite.
+ */
 const WAVES = [
-  { bugs: 14, bigEvery: 0, bosses: 0 },
-  { bugs: 18, bigEvery: 4, bosses: 0 },
-  { bugs: 22, bigEvery: 4, bosses: 1 },
-  { bugs: 28, bigEvery: 2, bosses: 0 },
-  { bugs: 30, bigEvery: 1, bosses: 2 },
+  { bugs: 14, bigEvery: 0, bosses: 0, rage: 1 },
+  { bugs: 18, bigEvery: 4, bosses: 0, rage: 1.08 },
+  { bugs: 22, bigEvery: 4, bosses: 1, rage: 1.16 },
+  { bugs: 28, bigEvery: 2, bosses: 0, rage: 1.24 },
+  { bugs: 30, bigEvery: 1, bosses: 2, rage: 1.32 },
+  { bugs: 40, bigEvery: 1, bosses: 4, rage: 1.7 },
 ]
+/** At most this share of the screen is bugs, so there is always room for them to stand apart. */
+const CROWD = 0.35
 /** Everything besides letters that can be eaten: cards, buttons, symbols, pictures and the floating controls. */
 const THINGS =
   'svg, img, .btn, .tile, .panel, .toy, .photo, .live, .facts, .term, .chips li, .navlink, .brand__mark, .toggle, .desk__tools, .ruler, .fmenu__btn, .totop, .led, .washi, .route__node'
@@ -216,17 +222,18 @@ export function startGame(done: () => void): void {
     if (!plan) return finish(true)
     let final = wave === WAVES.length - 1
     queue = Array.from({ length: plan.bugs }, (_, i) => (plan.bigEvery > 0 && (i + 1) % plan.bigEvery === 0 ? 'big' : 'small'))
-    // In the last wave a boss leads the charge, so it cannot be missed, and the next joins halfway.
-    // Elsewhere a boss brings up the rear.
-    for (let i = 0; i < plan.bosses; i++) queue.splice(final ? 2 + i * Math.floor(plan.bugs / 2) : queue.length, 0, 'boss')
+    // A lone boss brings up the rear. Several are spread through the wave, the first almost at once.
+    for (let i = 0; i < plan.bosses; i++) {
+      queue.splice(plan.bosses > 1 ? 2 + i * Math.floor(plan.bugs / plan.bosses) : queue.length, 0, 'boss')
+    }
     spawnIn = 0.6
     announce(
       wave === 0
         ? 'You squashed one. Here come the rest!'
         : final
-          ? 'Final wave. The bosses are coming!'
+          ? 'Final wave. Four bosses, and they are furious!'
           : plan.bosses > 0
-            ? `Wave ${wave + 1}. A boss is coming`
+            ? `Wave ${wave + 1}. ${plan.bosses > 1 ? 'Bosses are' : 'A boss is'} coming`
             : `Wave ${wave + 1}`,
     )
     if (wave > 0) {
@@ -295,9 +302,45 @@ export function startGame(done: () => void): void {
     showView()
   }
 
+  function sizeOf(kind: Kind): number {
+    return Math.round(KINDS[kind].size * (innerWidth < 520 ? 0.72 : 1))
+  }
+
+  /** Whether another bug fits without the screen getting too crowded for them to keep apart. */
+  function hasRoom(kind: Kind): boolean {
+    let taken = bugs.reduce((sum, bug) => sum + bug.size ** 2, 0)
+    return bugs.length === 0 || taken + sizeOf(kind) ** 2 <= innerWidth * innerHeight * CROWD
+  }
+
+  /** Pushes overlapping bugs apart. The heavier one gives less ground, and one busy eating less still. */
+  function separate() {
+    let present = bugs.filter((bug) => !bug.away)
+    let weight = (bug: Bug) => bug.size ** 2 * (bug.el.classList.contains('is-eating') ? 3 : 1)
+    for (let pass = 0; pass < 4; pass++) {
+      for (let [i, a] of present.entries()) {
+        for (let b of present.slice(i + 1)) {
+          // The drawings fill about four fifths of their boxes.
+          let apart = (a.size + b.size) * 0.44
+          let dx = b.x - a.x
+          let dy = b.y - a.y
+          let distance = Math.hypot(dx, dy)
+          if (distance >= apart) continue
+          if (distance < 0.01) [dx, dy, distance] = [Math.random() - 0.5, Math.random() - 0.5, 0.5]
+          let push = (apart - distance) / distance
+          let share = weight(b) / (weight(a) + weight(b))
+          a.x -= dx * push * share
+          a.y -= dy * push * share
+          b.x += dx * push * (1 - share)
+          b.y += dy * push * (1 - share)
+        }
+      }
+    }
+    for (let bug of present) bug.el.style.transform = `translate(${bug.x - bug.size / 2}px, ${bug.y - bug.size / 2}px)`
+  }
+
   function spawn(kind: Kind) {
     let spec = KINDS[kind]
-    let size = Math.round(spec.size * (innerWidth < 520 ? 0.82 : 1))
+    let size = sizeOf(kind)
     // Most creep out from behind something on the page; the rest, and every boss, march in from an edge.
     let hiding = targets.filter((target) => !target.eaten)
     let from = kind !== 'boss' && Math.random() < 0.75 ? hiding[Math.floor(Math.random() * hiding.length)] : undefined
@@ -408,12 +451,19 @@ export function startGame(done: () => void): void {
 
   /** The next thing this bug goes for: the neighbouring letter, so words are eaten through, or something near. */
   function choose(bug: Bug): Target | null {
+    // Food another bug is already standing at is left to that bug.
+    let free = (target: Target) =>
+      bugs.every(
+        (other) => other === bug || !other.target || Math.hypot(other.target.x - target.x, other.target.y - target.y) > (other.size + bug.size) * 0.44,
+      )
     if (bug.target?.range) {
       let next = targets[targets.indexOf(bug.target) + 1]
-      if (next && !next.eaten && next.range) return next
+      if (next && !next.eaten && next.range && free(next)) return next
     }
-    let near = targets
-      .filter((target) => !target.eaten)
+    let left = targets.filter((target) => !target.eaten)
+    let open = left.filter(free)
+    // With little left, they have to jostle for it.
+    let near = (open.length > 0 ? open : left)
       .map((target) => ({ target, far: Math.hypot(target.x - bug.x, target.y - bug.y) * (0.5 + Math.random()) }))
       .sort((a, b) => a.far - b.far)
     return near[0]?.target ?? null
@@ -428,18 +478,19 @@ export function startGame(done: () => void): void {
     let dx = goalX - bug.x
     let dy = goalY - bug.y
     let distance = Math.hypot(dx, dy)
-    let eating = bug.target !== null && distance < bug.size * 0.25
+    let eating = bug.target !== null && distance < bug.size * 0.4
+    let rage = WAVES[wave]?.rage ?? 1
     if (bug.chew < 0) bug.chew = Math.min(0, bug.chew + dt)
     else if (eating) {
       bug.chew += dt
-      if (bug.chew >= spec.bite) {
+      if (bug.chew >= spec.bite / rage) {
         bug.chew = 0
         bite(bug.target!, spec.mouth)
         sfx.munch()
       }
     } else if (distance > 1) {
       // Small screens are crossed in fewer pixels, so bugs there walk a little slower.
-      let step = Math.min(distance, spec.speed * Math.min(1, 0.55 + innerWidth / 1600) * (1 + wave * 0.08) * dt)
+      let step = Math.min(distance, spec.speed * Math.min(1, 0.55 + innerWidth / 1600) * rage * dt)
       bug.x += (dx / distance) * step
       bug.y += (dy / distance) * step
     }
@@ -515,11 +566,12 @@ export function startGame(done: () => void): void {
       }
     } else {
       spawnIn -= dt
-      if (queue.length > 0 && spawnIn <= 0) {
+      if (queue.length > 0 && spawnIn <= 0 && hasRoom(queue[0]!)) {
         spawn(queue.shift()!)
-        spawnIn = Math.max(0.28, 0.7 - wave * 0.1)
+        spawnIn = Math.max(0.22, 0.7 - wave * 0.1)
       }
       for (let bug of bugs) move(bug, dt)
+      separate()
       if (queue.length === 0 && bugs.length === 0) nextWave()
       else if (targets.every((target) => target.eaten)) moveOn()
     }
