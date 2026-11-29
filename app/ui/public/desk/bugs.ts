@@ -19,8 +19,14 @@ const KINDS: Record<Kind, { hits: number; size: number; speed: number; bite: num
   boss: { hits: 14, size: 190, speed: 90, bite: 0.07, mouth: 6, points: 250, name: 'Boss bug' },
 }
 
-const WAVES = 5
-const BOSS_WAVES = [2, 4]
+/** Each wave: how many bugs, every how-manyth is a big blue one (0 for none), and its bosses. */
+const WAVES = [
+  { bugs: 14, bigEvery: 0, bosses: 0 },
+  { bugs: 18, bigEvery: 4, bosses: 0 },
+  { bugs: 22, bigEvery: 4, bosses: 1 },
+  { bugs: 28, bigEvery: 2, bosses: 0 },
+  { bugs: 30, bigEvery: 1, bosses: 2 },
+]
 /** Everything besides letters that can be eaten: cards, buttons, symbols, pictures and the floating controls. */
 const THINGS =
   'svg, img, .btn, .tile, .panel, .toy, .photo, .live, .facts, .term, .chips li, .navlink, .brand__mark, .toggle, .desk__tools, .ruler, .fmenu__btn, .totop, .led, .washi, .route__node'
@@ -206,19 +212,20 @@ export function startGame(done: () => void): void {
 
   function nextWave() {
     wave++
-    if (wave >= WAVES) return finish(true)
-    queue = Array.from({ length: 8 + wave * 3 }, (_, i) => (wave > 0 && i % 4 === 3 ? 'big' : 'small'))
-    if (BOSS_WAVES.includes(wave)) {
-      // In the last wave the boss leads the charge, so it cannot be missed.
-      queue.splice(wave === WAVES - 1 ? 2 : queue.length, 0, 'boss')
-    }
+    let plan = WAVES[wave]
+    if (!plan) return finish(true)
+    let final = wave === WAVES.length - 1
+    queue = Array.from({ length: plan.bugs }, (_, i) => (plan.bigEvery > 0 && (i + 1) % plan.bigEvery === 0 ? 'big' : 'small'))
+    // In the last wave a boss leads the charge, so it cannot be missed, and the next joins halfway.
+    // Elsewhere a boss brings up the rear.
+    for (let i = 0; i < plan.bosses; i++) queue.splice(final ? 2 + i * Math.floor(plan.bugs / 2) : queue.length, 0, 'boss')
     spawnIn = 0.6
     announce(
       wave === 0
         ? 'You squashed one. Here come the rest!'
-        : wave === WAVES - 1
-          ? 'Final wave. The boss is coming!'
-          : BOSS_WAVES.includes(wave)
+        : final
+          ? 'Final wave. The bosses are coming!'
+          : plan.bosses > 0
             ? `Wave ${wave + 1}. A boss is coming`
             : `Wave ${wave + 1}`,
     )
@@ -343,12 +350,13 @@ export function startGame(done: () => void): void {
     sfx.squish()
     score += spec.points
     squashed++
-    if (bug.kind === 'boss') {
+    show()
+    bugs = bugs.filter((other) => other !== bug)
+    // The red alarm stays while another boss is still about.
+    if (bug.kind === 'boss' && !bugs.some((other) => other.kind === 'boss')) {
       layer.classList.remove('is-boss')
       music.boss(false)
     }
-    show()
-    bugs = bugs.filter((other) => other !== bug)
     let splat = document.createElement('span')
     splat.className = 'game__splat'
     splat.textContent = `+${spec.points}`
