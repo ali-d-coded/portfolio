@@ -74,7 +74,19 @@ function start() {
   }
   initRail()
   initScrollEffects()
+  initRideButton()
   void enter(intro)
+}
+
+/** The game is only downloaded when somebody asks to fly. */
+function initRideButton() {
+  let button = document.querySelector<HTMLButtonElement>('[data-ride-start]')
+  button?.addEventListener('click', () => {
+    import('./ride.ts').then(
+      (ride) => ride.startRide(button),
+      (error) => console.error('The ride could not load', error),
+    )
+  })
 }
 
 function initTransitionsFor(reduced: boolean) {

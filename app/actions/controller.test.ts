@@ -218,6 +218,12 @@ describe('public pages', () => {
     }
   })
 
+  it('offers the paper plane ride on the home page only', async () => {
+    await resetStore(seedCopy())
+    assert.match(await (await get('/')).text(), /data-ride-start/)
+    assert.doesNotMatch(await (await get('/about')).text(), /data-ride-start/)
+  })
+
   it('shows the Tools page and its nav link once a tool is listed', async () => {
     await resetStore(seedCopy())
     assert.doesNotMatch(await (await get('/')).text(), /href="\/tools"/)
