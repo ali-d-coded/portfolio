@@ -1,12 +1,13 @@
 import { BUG } from './bug-art.ts'
 
 /**
- * A few stray bugs that creep out from behind things on any page, walk over to whatever they can see and chew
+ * Two stray bugs that creep out from behind things on any page, walk over to whatever they can see and chew
  * it. Their bites heal after a few seconds, so the page stays readable. Squashing one offers the bug game,
  * which is only downloaded then.
  */
 
 const SIZE = 50
+const STRAYS = 2
 const FOOD = 'main .btn, main .tile, main img, main h1, main h2, main h3, main p, main li, main dd, footer a, .navlink, .brand__name'
 /** How long a bitten letter stays missing. */
 const HEAL_MS = 4000
@@ -182,10 +183,10 @@ export function initLurker(): void {
     // Not over the message form either.
     if (busy || document.querySelector('dialog[open]')) return
     waiting -= dt
-    if (waiting <= 0 && strays.length < (innerWidth < 860 ? 3 : 4)) {
+    if (waiting <= 0 && strays.length < STRAYS) {
       spawn()
       // The first few arrive close together; replacements take a little longer.
-      waiting = strays.length < 3 ? 1.2 : 4
+      waiting = strays.length < STRAYS ? 1.2 : 4
     }
     // Now and then one of them asks for it.
     calling -= dt
