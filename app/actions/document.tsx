@@ -3,6 +3,7 @@ import { unsafeHTML } from 'remix/component'
 import { ImportMap } from 'remix/component/server'
 
 import { scriptEntry } from '../assets.ts'
+import { SITE_ORIGIN } from '../routes.ts'
 
 export interface DocumentProps {
   children?: RemixNode
@@ -10,6 +11,8 @@ export interface DocumentProps {
   description: string
   /** `index, follow` on public pages, `noindex` where a page must stay out of search. */
   robots?: string
+  /** schema.org data describing the page's subject, for search engines. */
+  schema?: object
 }
 
 // Runs before the first paint: the saved or system theme, the `js` flag that arms the entrance styles, and
@@ -21,7 +24,7 @@ const FONTS =
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    let { children, title, description, robots = 'index, follow' } = handle.props
+    let { children, title, description, robots = 'index, follow', schema } = handle.props
     let { href, importMap, preloads } = scriptEntry
 
     return (
@@ -38,7 +41,12 @@ export function Document(handle: Handle<DocumentProps>) {
           <meta property="og:type" content="website" />
           <meta property="og:title" content={title} />
           <meta property="og:description" content={description} />
-          <meta name="twitter:card" content="summary" />
+          <meta property="og:image" content={`${SITE_ORIGIN}/og.jpg`} />
+          <meta name="twitter:card" content="summary_large_image" />
+          {schema ? (
+            // `<` is escaped so no value can close the script element.
+            <script type="application/ld+json" innerHTML={unsafeHTML(JSON.stringify(schema).replace(/</g, '\\u003c'))} />
+          ) : null}
           <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
           <meta name="theme-color" content="#111113" />
           <script innerHTML={unsafeHTML(BOOT_SCRIPT)} />

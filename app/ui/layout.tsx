@@ -3,7 +3,7 @@ import type { Handle, RemixNode } from 'remix/component'
 import { Document } from '../actions/document.tsx'
 import type { Experience, Project, Site } from '../data/content.ts'
 import type { ContentStore } from '../data/store.ts'
-import { routes } from '../routes.ts'
+import { routes, SITE_ORIGIN } from '../routes.ts'
 import { ThemeToggle } from './doodles.tsx'
 import { firstName } from './format.ts'
 
@@ -48,6 +48,22 @@ const PAGE_LABEL: Record<PageType, string> = {
   'not-found': 'Not found',
 }
 
+/** Tells search engines who this site is about, and which profiles elsewhere are the same person. */
+function personSchema(site: Site | null) {
+  if (!site) return undefined
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: site.name,
+    // The spelling people often type.
+    alternateName: site.name.includes('Afthab') ? site.name.replace('Afthab', 'Aftab') : undefined,
+    jobTitle: site.role,
+    description: site.summary,
+    url: `${SITE_ORIGIN}/`,
+    sameAs: [site.linkedinUrl, site.githubUrl, site.instagramUrl].filter(Boolean),
+  }
+}
+
 export function Layout(handle: Handle<LayoutProps>) {
   return () => {
     let { title, description, pageType, frame, children } = handle.props
@@ -57,6 +73,7 @@ export function Layout(handle: Handle<LayoutProps>) {
         title={title}
         description={description}
         robots={pageType === 'not-found' ? 'noindex' : 'index, follow'}
+        schema={pageType === 'home' || pageType === 'about' ? personSchema(frame.site) : undefined}
       >
         {pageType === 'home' ? <IntroLoader /> : null}
         <a class="skip-link" href="#top">

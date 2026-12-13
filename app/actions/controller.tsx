@@ -8,7 +8,7 @@ import { readUpload } from '../admin/uploads.ts'
 import { assets } from '../assets.ts'
 import { store } from '../data/store.ts'
 import { buildMail, checkMessage, getMailer, takeSlot } from '../mail.ts'
-import { routes } from '../routes.ts'
+import { routes, SITE_ORIGIN } from '../routes.ts'
 import { loadFrame } from '../ui/layout.tsx'
 import { AboutPage } from './about-page.tsx'
 import { ContactPage } from './contact-page.tsx'
@@ -102,6 +102,23 @@ export default createController(routes, {
           'Content-Disposition': `attachment; filename="${name}.apk"`,
           'Cache-Control': 'public, max-age=3600',
         },
+      })
+    },
+
+    async sitemap() {
+      let { projects, hasTools } = await loadFrame(store)
+      let paths = [
+        routes.home.href(),
+        routes.work.index.href(),
+        ...projects.map((project) => routes.work.show.href({ slug: project.slug })),
+        routes.about.href(),
+        routes.contact.href(),
+        ...(hasTools ? [routes.tools.href()] : []),
+      ]
+      // Slugs are letters, digits and dashes, so nothing needs escaping.
+      let urls = paths.map((path) => `<url><loc>${SITE_ORIGIN}${path}</loc></url>`).join('')
+      return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, {
+        headers: { 'Content-Type': 'application/xml; charset=utf-8' },
       })
     },
 

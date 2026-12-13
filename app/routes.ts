@@ -1,5 +1,8 @@
 import { form, get, post, route } from 'remix/routes'
 
+/** Where the site is published: search engines and link previews need full addresses. */
+export const SITE_ORIGIN = 'https://aliafthab.me'
+
 export const routes = route({
   assets: get('/assets/*path'),
   home: '/',
@@ -8,6 +11,7 @@ export const routes = route({
   contact: '/contact',
   tools: '/tools',
   media: get('/media/:id'),
+  sitemap: get('/sitemap.xml'),
   download: get('/downloads/:name.apk'),
   mail: post('/api/mail'),
   admin: {

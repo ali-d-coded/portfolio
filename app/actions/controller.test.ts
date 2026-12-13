@@ -264,3 +264,14 @@ describe('app downloads', () => {
     }
   })
 })
+
+describe('search engines', () => {
+  it('get a sitemap, a canonical address and data about the person', async () => {
+    let sitemap = await (await get('/sitemap.xml')).text()
+    assert.match(sitemap, /<loc>https:\/\/aliafthab\.me\/work\/eazycrm<\/loc>/)
+    let home = await get('/?ref=x')
+    assert.equal(home.headers.get('link'), '<https://aliafthab.me/>; rel="canonical"')
+    assert.match(await home.text(), /application\/ld\+json/)
+    assert.equal((await get('/nope')).headers.get('link'), null)
+  })
+})
