@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { createController } from 'remix/router'
 
 import { sameOrigin } from '../admin/auth.ts'
@@ -83,6 +86,23 @@ export default createController(routes, {
         return reply({ error: 'The message could not be sent. Please try again, or use the email address.' }, 502)
       }
       return reply({ ok: true })
+    },
+
+    /** App builds the owner copies into `data/downloads` on the server; too large to keep in git. */
+    async download(context) {
+      let { name } = context.params
+      // A bare file name, so nothing outside the folder can be asked for.
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return new Response('Not Found', { status: 404 })
+      let bytes = await readFile(join(process.env.DOWNLOAD_DIR ?? join('data', 'downloads'), `${name}.apk`)).catch(() => null)
+      if (!bytes) return new Response('Not Found', { status: 404 })
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Length': String(bytes.length),
+          'Content-Disposition': `attachment; filename="${name}.apk"`,
+          'Cache-Control': 'public, max-age=3600',
+        },
+      })
     },
 
     async media(context) {

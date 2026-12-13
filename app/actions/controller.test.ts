@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import * as assert from 'remix/assert'
 import { describe, it } from 'remix/test'
 
@@ -240,5 +243,24 @@ describe('public pages', () => {
     assert.match(about, /data-timeline-link=/)
     let pipeline = await (await get('/work/eazycrm')).text()
     assert.match(pipeline, /data-route/)
+  })
+})
+
+describe('app downloads', () => {
+  it('serves an APK from the download folder and nothing else', async () => {
+    let dir = await mkdtemp(join(tmpdir(), 'downloads-'))
+    await writeFile(join(dir, 'app.apk'), 'apk')
+    process.env.DOWNLOAD_DIR = dir
+    try {
+      let found = await router.fetch('http://localhost/downloads/app.apk')
+      assert.equal(found.status, 200)
+      assert.equal(found.headers.get('content-disposition'), 'attachment; filename="app.apk"')
+      for (let path of ['missing.apk', '..%2Fapp.apk', 'app.txt']) {
+        assert.equal((await router.fetch(`http://localhost/downloads/${path}`)).status, 404, path)
+      }
+    } finally {
+      delete process.env.DOWNLOAD_DIR
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

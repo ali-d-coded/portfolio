@@ -114,6 +114,24 @@ function Hero(handle: Handle<{ frame: Frame; project: Project }>) {
               See all work
             </a>
           </div>
+          {project.downloads?.length ? (
+            <div class="downloads" data-enter="">
+              <div class="btns">
+                {project.downloads
+                  .filter((item) => item.url)
+                  .map((item) => (
+                    <a key={item.url} class="btn btn--ghost" href={item.url} download="" data-cursor="link">
+                      {item.label}
+                    </a>
+                  ))}
+              </div>
+              {project.downloads.map((item) => (
+                <p key={item.label} class="live__note">
+                  {item.url ? item.note : [item.label, item.note].filter(Boolean).join(': ')}
+                </p>
+              ))}
+            </div>
+          ) : null}
           {hasFacts ? (
             <dl class="facts" data-enter="">
               {project.tagline ? (

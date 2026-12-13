@@ -17,7 +17,7 @@ export function WorkPage(handle: Handle<{ frame: Frame }>) {
     return (
       <Layout
         title={name ? `${name}: projects in backend and full-stack work` : 'Projects'}
-        description="Projects from my current and previous companies, with the stack each one runs on."
+        description="Projects I built at work and on my own, with the stack each one runs on."
         pageType="work"
         frame={frame}
       >
@@ -76,7 +76,7 @@ function Hero(handle: Handle<{ frame: Frame }>) {
           </h1>
           <p class="lead" data-enter="">
             {projects.length > 0
-              ? 'Projects I built at my current and previous companies, with the stack each one runs on.'
+              ? 'Projects I built at work and on my own, with the stack each one runs on.'
               : 'Projects are listed here once they are published.'}
           </p>
           <div class="btns" data-enter="">

@@ -1,4 +1,4 @@
-import type { Block, Detail, Education, Figure, Gain, Screen, Stage } from '../data/content.ts'
+import type { Block, Detail, Download, Education, Figure, Gain, Screen, Stage } from '../data/content.ts'
 
 /** Plain-text forms of the structured content, so every field in the admin is just text. */
 
@@ -189,6 +189,20 @@ export function parseScreens(text: string): Screen[] {
     }
   }
   return screens.slice(0, 12)
+}
+
+/** One per line: `Download for Android | /downloads/app.apk | APK, 20 MB`. No link makes it a plain note. */
+export function parseDownloads(text: string): Download[] {
+  let downloads: Download[] = []
+  for (let line of parseLines(text)) {
+    let [label = '', url = '', ...rest] = line.split('|').map((part) => part.trim())
+    if (label && (!url || isSafeUrl(url, { allowPath: true }))) downloads.push({ label, url, note: rest.join('|').trim() })
+  }
+  return downloads.slice(0, 4)
+}
+
+export function formatDownloads(downloads: Download[]): string {
+  return downloads.map((item) => `${item.label} | ${item.url} | ${item.note}`).join('\n')
 }
 
 export function formatScreens(screens: Screen[]): string {

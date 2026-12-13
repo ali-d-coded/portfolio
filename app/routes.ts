@@ -8,6 +8,7 @@ export const routes = route({
   contact: '/contact',
   tools: '/tools',
   media: get('/media/:id'),
+  download: get('/downloads/:name.apk'),
   mail: post('/api/mail'),
   admin: {
     // The sign-in form is its own map so the guard on the rest does not apply to it.

@@ -36,6 +36,13 @@ export interface Screen {
   image: string
 }
 
+/** Where to get an app. A row without a link is a plain note, such as a platform still to come. */
+export interface Download {
+  label: string
+  url: string
+  note: string
+}
+
 export interface Education {
   degree: string
   school: string
@@ -80,6 +87,8 @@ export interface Project {
   stages?: Stage[]
   /** App screenshots, supplied by the owner. */
   screens?: Screen[]
+  /** App downloads, shown as buttons at the top of the project page. */
+  downloads?: Download[]
   /** The project's live site, shown as a link with a preview. */
   liveUrl?: string
   /** The owner's role on the project: title, employer and dates. */

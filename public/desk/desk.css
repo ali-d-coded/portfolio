@@ -716,6 +716,8 @@ html.js:not(.ready) [data-enter], html.js:not(.ready) [data-hero], html.js:not(.
 }
 
 /* the apps, as the owner supplied them */
+.downloads { display: grid; }
+.downloads .live__note { margin-top: 10px; }
 .shots { display: flex; flex-wrap: wrap; align-items: flex-end; gap: clamp(20px, 3vw, 36px); }
 .shot { margin: 0; display: grid; gap: 10px; }
 .shot--web, .shot--admin { flex: 1 1 380px; max-width: 760px; }

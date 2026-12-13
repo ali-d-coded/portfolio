@@ -8,6 +8,7 @@ import {
   formatDetails,
   formatFigures,
   formatGains,
+  formatDownloads,
   formatScreens,
   formatStages,
   isMonth,
@@ -16,6 +17,7 @@ import {
   parseDetails,
   parseFigures,
   parseGains,
+  parseDownloads,
   parseScreens,
   parseStages,
   parseLines,
@@ -81,6 +83,7 @@ const projects: Collection = {
     { name: 'gains', label: 'What a business gets', type: 'textarea', rows: 5, hint: 'Shown as plain rows at the top of the project page, up to six. One per line: Title | One sentence in plain words' },
     { name: 'stages', label: 'Route of a message', type: 'textarea', rows: 8, hint: 'The stops a plane flies through on the project page. One per line: Name | Short line | Tool name for the logo | What it means for the client' },
     { name: 'screens', label: 'App screenshots', type: 'screens', rows: 4, hint: 'One per line: web, mobile or admin | Label | /media/link. Upload screenshots below and they are added here.' },
+    { name: 'downloads', label: 'Downloads', type: 'textarea', rows: 3, hint: 'Buttons at the top of the project page. One per line: Button text | Link | Small note. Leave the link empty to show the line as a note.' },
     { name: 'details', label: 'Card facts', type: 'textarea', rows: 4, hint: 'Saved with the project but no longer shown on the home page card, which now carries the summary and tool logos. One per line: Architecture | API Gateway + Tenant RBAC' },
     { name: 'summary', label: 'Summary', type: 'textarea', rows: 4, hint: 'Shown on the project cards.' },
     { name: 'myRole', label: 'My role', type: 'text', hint: 'Optional. Your title, the employer and the dates, shown at the top of the project page.' },
@@ -121,6 +124,7 @@ const projects: Collection = {
       gains: formatGains(project.gains ?? []),
       stages: formatStages(project.stages ?? []),
       screens: formatScreens(project.screens ?? []),
+      downloads: formatDownloads(project.downloads ?? []),
       summary: project.summary,
       stack: project.stack.join(', '),
       liveUrl: project.liveUrl ?? '',
@@ -175,6 +179,8 @@ const projects: Collection = {
     if (stages.length > 0) project.stages = stages
     let screens = parseScreens(values.screens ?? '')
     if (screens.length > 0) project.screens = screens
+    let downloads = parseDownloads(values.downloads ?? '')
+    if (downloads.length > 0) project.downloads = downloads
     if (liveUrl) project.liveUrl = liveUrl
     let liveNote = (values.liveNote ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
     if (liveNote) project.liveNote = liveNote
