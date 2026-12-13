@@ -298,7 +298,7 @@ function Screens(handle: Handle<{ project: Project }>) {
     return (
       <section class="section" id="screens" aria-labelledby="screens-h" data-ruler-section="The apps">
         <div class="wrap">
-          <SectionHead id="screens-h" title={`The ${project.title} apps`} />
+          <SectionHead id="screens-h" title={`The ${project.title} ${screens.every((screen) => screen.device === 'mobile') ? 'app' : 'apps'}`} />
           <div class="shots">
             {screens.map((screen) => (
               <figure key={screen.image} class={`shot shot--${screen.device}`} data-reveal="">
