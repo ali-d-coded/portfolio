@@ -139,92 +139,45 @@ function SelectedWork(handle: Handle<{ projects: Project[]; media: Map<string, M
     let { projects } = handle.props
     if (projects.length === 0) return null
 
-    let count = String(projects.length).padStart(2, '0')
     return (
-      <section class="section" id="work" aria-labelledby="work-h" data-ruler-section="Work">
-        <div class="wrap">
-          <div class="showcase__head">
-            <svg class="showcase__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
-              <rect x="3" y="3" width="6" height="6" />
-              <rect x="15" y="9" width="6" height="6" />
-              <rect x="3" y="15" width="6" height="6" />
-              <path d="M9 6h3v12H9M12 12h3" />
-            </svg>
+      <section class="reel" id="work" aria-labelledby="work-h" data-ruler-section="Work" data-reel="">
+        <div class="reel__pin" data-reel-pin="">
+          <div class="wrap reel__head">
             <h2 id="work-h" data-split="">
-              Key Featured Projects &amp; Systems
+              Featured work
             </h2>
-            <span class="showcase__meta">
-              Showcase // {count} build{projects.length === 1 ? '' : 's'}
-            </span>
+            <span class="showcase__meta">Scroll // {String(projects.length).padStart(2, '0')} projects</span>
           </div>
-          <div class="stage" data-stage="" data-reveal="">
-            <ol class="stage__tabs" data-project-list="">
-              {projects.map((project, index) => (
-                <li key={project.id} data-project={project.slug} data-tools={project.stack.join('|')}>
-                  <button
-                    type="button"
-                    class="stage__tab"
-                    data-stage-tab={project.slug}
-                    aria-pressed={index === 0 ? 'true' : 'false'}
-                    data-cursor="link"
-                  >
-                    <span class="stage__idx">{String(index + 1).padStart(2, '0')}</span>
-                    <span class="stage__name">{project.title}</span>
-                    {project.tagline ? <span class="stage__tag">{project.tagline}</span> : null}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <div class="stage__screen">
-              {projects.map((project, index) => (
-                <article
-                  key={project.id}
-                  class={`stage__panel${index === 0 ? ' is-active' : ''}`}
-                  data-stage-panel={project.slug}
-                  data-cursor="view"
-                >
-                  <div class="stage__window">
-                    <span class="stage__bar" aria-hidden="true">
-                      <i></i>
-                      <i></i>
-                      <i></i>
-                      <em>{project.badge || 'Project'}</em>
-                    </span>
+          <ol class="reel__track" data-reel-track="" data-project-list="">
+            {projects.map((project, index) => (
+              <li key={project.id} class="reel__slide" data-project={project.slug} data-tools={project.stack.join('|')}>
+                <a class="reel__link" href={routes.work.show.href({ slug: project.slug })} data-cursor="view">
+                  <span class="reel__shot">
                     {project.previewImage ? (
-                      <img src={project.previewImage} alt="" width="788" height="470" loading={index === 0 ? 'eager' : 'lazy'} />
+                      <img src={project.previewImage} alt="" width="788" height="470" loading={index < 2 ? 'eager' : 'lazy'} draggable="false" />
                     ) : (
-                      <span class="stage__blank" aria-hidden="true">{project.title}</span>
+                      <span class="reel__blank" aria-hidden="true">{project.title}</span>
                     )}
-                  </div>
-                  <div class="stage__info">
-                    <h3>
-                      <a class="project__title" href={routes.work.show.href({ slug: project.slug })} data-cursor="view">
-                        {project.headline || project.title}
-                      </a>
-                    </h3>
-                    {project.summary ? <p class="project__summary">{project.summary}</p> : null}
-                    <div class="project__foot">
-                      {toolIcons(project.stack).length > 0 ? (
-                        <span class="project__tools" aria-hidden="true">
-                          <ToolTiles names={project.stack} limit={6} size={32} />
-                        </span>
-                      ) : null}
-                      <span class="project__more" aria-hidden="true">
-                        Read the case study
-                        <Arrow />
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-          <p class="stage__all">
-            <a class="btn btn--ghost" href={routes.work.index.href()} data-cursor="link">
-              All projects
-              <Arrow />
-            </a>
-          </p>
+                  </span>
+                  <span class="reel__meta">
+                    <span class="reel__idx">{String(index + 1).padStart(2, '0')}</span>
+                    <span class="reel__name">{project.title}</span>
+                    {project.tagline ? <span class="reel__tag">{project.tagline}</span> : null}
+                    <Arrow />
+                  </span>
+                </a>
+              </li>
+            ))}
+            <li class="reel__slide reel__slide--end">
+              <a class="reel__all" href={routes.work.index.href()} data-cursor="link">
+                All projects
+                <Arrow />
+              </a>
+            </li>
+          </ol>
+          <span class="reel__bar" aria-hidden="true">
+            <i data-reel-bar=""></i>
+          </span>
         </div>
       </section>
     )

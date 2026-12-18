@@ -62,26 +62,29 @@ export function initSkills(): void {
   })
 }
 
-/** The home showcase: hover, focus or tap a project in the index and the stage shows it. */
-export function initStage(): void {
-  let root = document.querySelector<HTMLElement>('[data-stage]')
-  if (!root) return
-  let tabs = [...root.querySelectorAll<HTMLElement>('[data-stage-tab]')]
-  let panels = [...root.querySelectorAll<HTMLElement>('[data-stage-panel]')]
+/** The home showcase: scrolling down pins the section and slides the projects sideways, then the page goes on. */
+export function initReel(reduced: boolean): void {
+  let root = document.querySelector<HTMLElement>('[data-reel]')
+  let pin = root?.querySelector<HTMLElement>('[data-reel-pin]')
+  let track = root?.querySelector<HTMLElement>('[data-reel-track]')
+  let bar = root?.querySelector<HTMLElement>('[data-reel-bar]')
+  if (!root || !pin || !track || reduced) return // reduced motion keeps the native sideways swipe
 
-  function show(slug: string) {
-    for (let tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.stageTab === slug))
-    for (let panel of panels) panel.classList.toggle('is-active', panel.dataset.stagePanel === slug)
-  }
-
-  for (let tab of tabs) {
-    let slug = tab.dataset.stageTab ?? ''
-    tab.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') show(slug)
-    })
-    tab.addEventListener('focus', () => show(slug))
-    tab.addEventListener('click', () => show(slug))
-  }
+  root.classList.add('is-pinned')
+  let distance = () => Math.max(0, track.scrollWidth - window.innerWidth)
+  gsap.to(track, {
+    x: () => -distance(),
+    ease: 'none',
+    scrollTrigger: {
+      trigger: pin,
+      start: 'top top',
+      end: () => `+=${distance()}`,
+      pin: true,
+      scrub: 0.6,
+      invalidateOnRefresh: true,
+      onUpdate: (self) => bar && (bar.style.transform = `scaleX(${self.progress})`),
+    },
+  })
 }
 
 /**

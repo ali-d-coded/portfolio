@@ -323,9 +323,9 @@ describe('admin', () => {
     }
   })
 
-  it('shows a project badge and tool logos on the home page card, and no facts box or tool chips', async () => {
+  it('shows a project as a slide on the home page, with no facts box or tool chips', async () => {
     let cookie = await login()
-    // The home page shows two featured projects at most, so the seeded ones step aside.
+    // Featured projects come first on the home page, so the seeded ones step aside.
     for (let seeded of await store.listProjects()) await store.saveProject({ ...seeded, featured: false })
     let created = await post(
       '/admin/c/projects/new',
@@ -339,9 +339,8 @@ describe('admin', () => {
       { label: 'Ingestion', value: 'Queue' },
     ])
     let html = await (await request('/')).text()
-    assert.match(html, /Flagship SaaS/)
-    assert.match(html, /Showcase One — Tag/)
-    assert.match(html, /Read the case study/)
+    assert.match(html, /reel__name">Showcase One</)
+    assert.match(html, /href="\/work\/showcase-one"/)
     assert.doesNotMatch(html, /Architecture:/)
     assert.doesNotMatch(html, /stackchip/)
   })
