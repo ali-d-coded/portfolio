@@ -43,10 +43,9 @@ export function HomePage(handle: Handle<HomePageProps>) {
   }
 }
 
-/** Up to two featured projects; without any featured, the first two published. */
+/** The showcase: featured projects first, then the rest, up to six. */
 function selected(projects: Project[]): Project[] {
-  let featured = projects.filter((project) => project.featured)
-  return (featured.length > 0 ? featured : projects).slice(0, 2)
+  return [...projects.filter((project) => project.featured), ...projects.filter((project) => !project.featured)].slice(0, 6)
 }
 
 /** The sticky note on the desk. */
@@ -155,50 +154,77 @@ function SelectedWork(handle: Handle<{ projects: Project[]; media: Map<string, M
               Key Featured Projects &amp; Systems
             </h2>
             <span class="showcase__meta">
-              Showcase // {count} flagship build{projects.length === 1 ? '' : 's'}
+              Showcase // {count} build{projects.length === 1 ? '' : 's'}
             </span>
           </div>
-          <div class="projects" data-project-list="">
-            {projects.map((project, index) => {
-              return (
+          <div class="stage" data-stage="" data-reveal="">
+            <ol class="stage__tabs" data-project-list="">
+              {projects.map((project, index) => (
+                <li key={project.id} data-project={project.slug} data-tools={project.stack.join('|')}>
+                  <button
+                    type="button"
+                    class="stage__tab"
+                    data-stage-tab={project.slug}
+                    aria-pressed={index === 0 ? 'true' : 'false'}
+                    data-cursor="link"
+                  >
+                    <span class="stage__idx">{String(index + 1).padStart(2, '0')}</span>
+                    <span class="stage__name">{project.title}</span>
+                    {project.tagline ? <span class="stage__tag">{project.tagline}</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div class="stage__screen">
+              {projects.map((project, index) => (
                 <article
                   key={project.id}
-                  class={`panel project project--${index % 2 === 0 ? 'amber' : 'blue'}`}
-                  data-project={project.slug}
-                  data-tools={project.stack.join('|')}
-                  data-reveal=""
+                  class={`stage__panel${index === 0 ? ' is-active' : ''}`}
+                  data-stage-panel={project.slug}
                   data-cursor="view"
                 >
-                  <div class="project__top">
-                    {project.badge ? <span class="project__badge">{project.badge}</span> : <span></span>}
-                    <span class="project__index">Project #{String(index + 1).padStart(2, '0')}</span>
+                  <div class="stage__window">
+                    <span class="stage__bar" aria-hidden="true">
+                      <i></i>
+                      <i></i>
+                      <i></i>
+                      <em>{project.badge || 'Project'}</em>
+                    </span>
+                    {project.previewImage ? (
+                      <img src={project.previewImage} alt="" width="788" height="470" loading={index === 0 ? 'eager' : 'lazy'} />
+                    ) : (
+                      <span class="stage__blank" aria-hidden="true">{project.title}</span>
+                    )}
                   </div>
-                  {project.previewImage ? (
-                    <span class="photo">
-                      <img src={project.previewImage} alt="" width="788" height="470" loading="lazy" />
-                    </span>
-                  ) : null}
-                  <h3>
-                    <a class="project__title" href={routes.work.show.href({ slug: project.slug })} data-cursor="view">
-                      {project.headline || project.title}
-                    </a>
-                  </h3>
-                  {project.summary ? <p class="project__summary">{project.summary}</p> : null}
-                  <div class="project__foot">
-                    {toolIcons(project.stack).length > 0 ? (
-                      <span class="project__tools" aria-hidden="true">
-                        <ToolTiles names={project.stack} limit={6} size={32} />
+                  <div class="stage__info">
+                    <h3>
+                      <a class="project__title" href={routes.work.show.href({ slug: project.slug })} data-cursor="view">
+                        {project.headline || project.title}
+                      </a>
+                    </h3>
+                    {project.summary ? <p class="project__summary">{project.summary}</p> : null}
+                    <div class="project__foot">
+                      {toolIcons(project.stack).length > 0 ? (
+                        <span class="project__tools" aria-hidden="true">
+                          <ToolTiles names={project.stack} limit={6} size={32} />
+                        </span>
+                      ) : null}
+                      <span class="project__more" aria-hidden="true">
+                        Read the case study
+                        <Arrow />
                       </span>
-                    ) : null}
-                    <span class="project__more" aria-hidden="true">
-                      Read the case study
-                      <Arrow />
-                    </span>
+                    </div>
                   </div>
                 </article>
-              )
-            })}
+              ))}
+            </div>
           </div>
+          <p class="stage__all">
+            <a class="btn btn--ghost" href={routes.work.index.href()} data-cursor="link">
+              All projects
+              <Arrow />
+            </a>
+          </p>
         </div>
       </section>
     )

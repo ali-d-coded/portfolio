@@ -62,6 +62,28 @@ export function initSkills(): void {
   })
 }
 
+/** The home showcase: hover, focus or tap a project in the index and the stage shows it. */
+export function initStage(): void {
+  let root = document.querySelector<HTMLElement>('[data-stage]')
+  if (!root) return
+  let tabs = [...root.querySelectorAll<HTMLElement>('[data-stage-tab]')]
+  let panels = [...root.querySelectorAll<HTMLElement>('[data-stage-panel]')]
+
+  function show(slug: string) {
+    for (let tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.stageTab === slug))
+    for (let panel of panels) panel.classList.toggle('is-active', panel.dataset.stagePanel === slug)
+  }
+
+  for (let tab of tabs) {
+    let slug = tab.dataset.stageTab ?? ''
+    tab.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') show(slug)
+    })
+    tab.addEventListener('focus', () => show(slug))
+    tab.addEventListener('click', () => show(slug))
+  }
+}
+
 /**
  * The route of a message through a project: the desk's paper plane flies from stop to stop along an amber trail
  * while one line says, in plain words, what that stop protects. Pick any stop to follow the message from there.

@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 
 import { hasFinePointer, prefersReducedMotion } from '../motion/env.ts'
-import { initPipeline, initSkills } from './panels.ts'
+import { initPipeline, initSkills, initStage } from './panels.ts'
 import { initCursor, initMagnetic, initPreview } from './pointer.ts'
 import { initRail, initRuler, initScrollEffects, initTimelines } from './scrollfx.ts'
 import { initSmooth } from './smooth.ts'
@@ -56,6 +56,7 @@ function start() {
   initDraggableToggle(reduced)
   initTransitionsFor(reduced)
   initSkills()
+  initStage()
   initPipeline(reduced)
   initToys(reduced)
   initRuler()
